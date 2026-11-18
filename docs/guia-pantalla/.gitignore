@@ -1,0 +1,3 @@
+# Render byproducts: page thumbnails from tools/render.sh and review images.
+*-thumb-*.png
+.review/

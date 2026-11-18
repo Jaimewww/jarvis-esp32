@@ -1,0 +1,23 @@
+# Jarvis · Guía de la pista Agente y pantalla (S2)
+# mode: guide · A4 portrait · theme: editorial-guide (experimental, adapted from the editorial deck theme)
+# approved at gate 1 (2026-11-18): 18 pages, this order; no metro-map look.
+# Component column = the skill component whose job the page does; the editorial look comes from themes/editorial-guide.css.
+# Pages 10-13 share the series header (P1..P4) on purpose: one task per page, each with a different device.
+cover | Tu parte de Jarvis, desde cero | portada | Qué es la guía y para quién. Fuente: docs/tareas.md (pista S2).
+metro-index | Dieciocho páginas, cuatro colores | índice editorial enlazado, sin mapa de metro | Las cuatro categorías y la ruta; cada título enlaza su página.
+pipeline-flow | Cuatro piezas, dos son tuyas | diagrama de flujo SVG del sistema | ESP32, backend, daemon y TUI; lo del lector en rojo. Fuente: D1, D2, D9, D11, C1, C2.
+rail-timeline | De «Jarvis» a la respuesta | línea de tiempo con estados | idle, recording, thinking, speaking, idle; qué evento ve la TUI en cada paso. Fuente: D7, D16, C1, C2.
+concept-card | Qué corre en tu PC | cuatro tarjetas con ejemplo de Arch | proceso, daemon, puerto, cliente y servidor (TIP: servidor, PipeWire).
+vs-pair | Preguntar o quedarse escuchando | HTTP frente a WebSocket, más JSON, evento, token | Comparación lado a lado. Fuente: C1, C2, host/README.md.
+deck-compare | Tres caminos según lo que pides | tabla comparativa de carriles | rápido, charla, tarea larga; por qué dos motores. Fuente: D13, D14, D17.
+deck-case-map | Quién le promete qué a quién | mapa de contratos C1 a C4 | Cuáles tocan al lector. Fuente: docs/contratos.md.
+field-bar | Tus carpetas, sus carpetas | barra del repositorio dividida por dueño | Reparto y las tres preguntas. Fuente: D21, docs/tareas.md, CODEOWNERS.
+deck-annotated-code | Lo que la TUI va a escuchar | JSON real anotado | Eventos C2 en orden de llegada y cómo probar con el simulador. Fuente: backend/app/main.py, tools/sim_device.py.
+figure-full | Una ventana hecha de texto | boceto de la pantalla de la TUI | TUI, Textual, widgets, asíncrono (TIP: widget, asíncrono). Fuente: host/jarvis/tui.py, docs/tui.md.
+terminal-block | Que el daemon arranque solo | bloque de terminal con unidad y comandos | systemd (TIP); la unidad es un boceto por comprobar. Fuente: D1 «sin verificar».
+sheet-frame | Un enchufe entre dos idiomas | diagrama de secuencia en lámina | Interfaz, patrón adaptador (TIP), protocolo v1. Fuente: C3, ports.py, client.py, D8.
+icon-row | Ocho herramientas, una frase cada una | fila de iconos con uso | Python, Textual, websockets, asyncio (TIP), pytest, systemd (TIP), simulador, uvicorn.
+stair-steps | Del primer cambio a main | pasos numerados ascendentes | rama, pull request, revisión, code owners. Fuente: D21, CODEOWNERS.
+bar-rows | Lo que no está probado | lista de riesgos con nivel | Seis riesgos; nivel estimado por la guía, no medido.
+quiz-linked | Ocho preguntas para comprobarte | autoevaluación enlazada | Cada pregunta enlaza la página con la respuesta; repaso espaciado 1/3/7/14.
+recap | Todo en una hoja | glosario enlazado y resumen | Cada término enlaza su página; seis frases de cierre.
