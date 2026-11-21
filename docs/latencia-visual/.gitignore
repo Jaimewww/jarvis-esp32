@@ -1,0 +1,3 @@
+# render.sh thumbnails and local visual-inspection renders
+*-thumb-*.png
+.inspect/
