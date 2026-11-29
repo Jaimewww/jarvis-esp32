@@ -137,44 +137,48 @@ propia solicitud desde `main`; worktree `jarvis-esp32-worktrees/pi-next`.
 - [x] T4 (S1): `/login` en la TUI. `host/jarvis/`. Commits `d361a3a`, `886bf7a`, fusión `0c2c810`; solicitud #14. Evidencia L7.
 - [x] T5 (S5): medir el camino escrito (eco, primer texto, fin) y bajar el razonamiento o
   elegir un modelo más ágil vía el daemon. `host/`, `gentle_dot.py`. Commit: pendiente.
-- [ ] T6 (S6): whisper.cpp con CUDA en el sistema, `whisper-server` como servicio de
-  usuario con el modelo cargado una vez, medición con un WAV en español. Inline.
-- [ ] T7 (S6): V1 — transcriptor real detrás de `Transcriber` en `/converse`, con el tiempo
-  de la etapa `stt`. `backend/`. Solicitud aparte para Jaime. Commit: pendiente.
+- [x] T6 (S6): whisper.cpp con CUDA en el sistema, `whisper-server` como servicio de
+  usuario con el modelo cargado una vez, medición con un WAV en español. Inline. Cerrada en
+  L12 y `79a8793`; `tools/whisper-server.sh`.
+- [x] T7 (S6): V1 — transcriptor real detrás de `Transcriber` en `/converse`, con el tiempo
+  de la etapa `stt`. `backend/`. Solicitud aparte para Jaime. Solicitud #13 (`fcd8958`).
 - [x] T8 (S7): sitio Quarto en `docs/` sobre cómo trabajamos (ODD, pistas, worktrees, CI,
   solicitudes). Commit: pendiente.
 - [x] T9 (S8): `README.md` visual. Solicitud propia. Commit: pendiente.
-- [ ] T10 (S9): tiempos por respuesta en la vista desarrollador. `host/`. Rama
-  `fix/typed-reply-timing`. Commit `f013a55`, solicitud #16.
+- [x] T10 (S9): tiempos por respuesta en la vista desarrollador. `host/`. Rama
+  `fix/typed-reply-timing`. Commit `f013a55`, solicitud #16 (`fe64097`).
 - [x] T11 (S10): diagnóstico de "abre spotify"/"abre brave". Evidencia L11.
-- [ ] T12 (S10): `docs/decisiones.md` D20/D21: el control de la PC pasa a S2, por etapas.
-  Rama `docs/pc-control-s2`, solicitud propia (archivo compartido).
-- [ ] T13 (S10, etapa a): el servicio del daemon arranca dentro de la sesión gráfica
+- [x] T12 (S10): `docs/decisiones.md` D20/D21: el control de la PC pasa a S2, por etapas.
+  Rama `docs/pc-control-s2`, solicitud propia (archivo compartido). Solicitud #17 (`aa18f78`).
+- [x] T13 (S10, etapa a): el servicio del daemon arranca dentro de la sesión gráfica
   (`graphical-session.target`) para heredar `WAYLAND_DISPLAY`; prueba abriendo una app.
-  `host/systemd/`.
-- [ ] T14 (S10, S12, etapa b): rama `feat/pc-control-stage-b`.
-  - [ ] T14a: extensión de Pi `host/gentle-dot/extensions/pc-control.ts` (herramientas
+  `host/systemd/`. Solicitud #18 (`b2f05f9`).
+- [x] T14 (S10, S12, etapa b): rama `feat/pc-control-stage-b`. Reemplazada por el diseño de
+  S13 (T18-T24): las mismas piezas entraron por la cadena de solicitudes #21-#27.
+  - [x] T14a: extensión de Pi `host/gentle-dot/extensions/pc-control.ts` (herramientas
     `pc_type`, `pc_key`, `pc_screenshot`; bloqueo de `wtype`/`grim` por `bash`), instalación,
     y script de parada `host/bin/jarvis-stop`.
-  - [ ] T14b: TUI: `/control on|off|status`, cuenta regresiva, y respuesta a los `ask` de
+  - [x] T14b: TUI: `/control on|off|status`, cuenta regresiva, y respuesta a los `ask` de
     confirmación.
 - [ ] T15 (S10, etapa c): cursor.
-- [ ] T16 (S11): grabar desde la TUI (tecla para hablar). `host/`. Rama
-  `feat/tui-push-to-talk`. Commit: pendiente.
-- [ ] T17 (S10, etapa a): reglas del agente para abrir apps sin bloquear
+- [x] T16 (S11): grabar desde la TUI (tecla para hablar). `host/`. Rama
+  `feat/tui-push-to-talk`. Commit `460d28c`, solicitud #19 (`d631fb6`).
+- [x] T17 (S10, etapa a): reglas del agente para abrir apps sin bloquear
   (`~/.gentle-dot/agent/AGENTS.md`), versionadas en `host/` e instaladas por `install.sh`.
-  Rama `fix/agent-gui-launch`.
-- [ ] T18 (S13): ayudante `jarvis-input` (`host/input/`).
-- [ ] T19 (S13): extensión del agente sobre `agent.sock` (+ `pc_open_app`) y `jarvis-stop`
+  Rama `fix/agent-gui-launch`. Solicitud #20 (`7a98aaf`); `install.sh` instala
+  `host/gentle-dot/AGENTS.md`.
+- [x] T18 (S13): ayudante `jarvis-input` (`host/input/`). T18-T24 están en `main` por la
+  cadena de solicitudes #21-#27 (`7e3ddbe` ... `375a7b5`).
+- [x] T19 (S13): extensión del agente sobre `agent.sock` (+ `pc_open_app`) y `jarvis-stop`
   sobre `control.sock` (`host/gentle-dot/`, `host/bin/`).
-- [ ] T20 (S13): TUI sobre `control.sock` (`/control`, confirmaciones) (`host/jarvis/`).
-- [ ] T21 (S13): unidades e instalador: `jarvis-input.service`, aislamiento de
+- [x] T20 (S13): TUI sobre `control.sock` (`/control`, confirmaciones) (`host/jarvis/`).
+- [x] T21 (S13): unidades e instalador: `jarvis-input.service`, aislamiento de
   `gentle-dot.service` (`host/systemd/`).
-- [ ] T22 (S14): ops `apps`, `windows`, `focus` en el ayudante (`host/input/`) y herramientas
+- [x] T22 (S14): ops `apps`, `windows`, `focus` en el ayudante (`host/input/`) y herramientas
   `pc_list_apps`, `pc_list_windows`, `pc_focus_window` + reglas en `AGENTS.md`
   (`host/gentle-dot/`).
-- [ ] T23 (S15): endurecer `open` (`host/input/`).
-- [ ] T24 (S15): home en solo lectura, carpeta `~/Jarvis`, bus del sistema, entorno de
+- [x] T23 (S15): endurecer `open` (`host/input/`).
+- [x] T24 (S15): home en solo lectura, carpeta `~/Jarvis`, bus del sistema, entorno de
   `jarvis-input`, instalación de la TUI y `jarvis-stop` (`host/systemd/`, `host/bin/`).
 - [x] T25 (S16): tecleo con `window_id` (enfocar, teclear y devolver el foco) en el ayudante y
   la extensión. Commit `82b2b41`.
@@ -372,3 +376,7 @@ propia solicitud desde `main`; worktree `jarvis-esp32-worktrees/pi-next`.
   re-planifica solo con caracteres nuevos (2000 → 3 llamadas a `plan`). Suites: input 202 OK,
   node 88/88, jarvis-stop 24/24, install 201/201, actionlint OK; `host/e2e/run.sh` 10/10 PASS dos
   veces (~22 s). Sin probar en la sesión real.
+- L32 (2026-11-29, evidencia): casillas al día. T6, T7, T10, T12-T14 y T16-T24 ya estaban en
+  `main` (solicitudes #13 y #16-#27); se marcan con la solicitud que las trajo. T14 (rama
+  `feat/pc-control-stage-b`) quedó reemplazada por el diseño de S13. T15 (cursor) sigue abierta
+  y sin especificación.
