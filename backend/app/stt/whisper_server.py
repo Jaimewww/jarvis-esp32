@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 import os
 from collections.abc import Mapping
 from typing import Final
@@ -135,7 +136,7 @@ class WhisperServerTranscriber:
 
 
 def _timeout_from_env(raw: str | None) -> float:
-    """Parse ``JARVIS_STT_TIMEOUT_S``: unset or empty is the default, else seconds > 0."""
+    """Parse ``JARVIS_STT_TIMEOUT_S``: unset or empty is the default, else finite seconds > 0."""
 
     if not raw:
         return DEFAULT_TIMEOUT_S
@@ -143,6 +144,6 @@ def _timeout_from_env(raw: str | None) -> float:
         value = float(raw)
     except ValueError:
         value = None
-    if value is None or not value > 0:
-        raise ValueError(f"{ENV_TIMEOUT}={raw!r} is not a number of seconds greater than 0")
+    if value is None or not math.isfinite(value) or not value > 0:
+        raise ValueError(f"{ENV_TIMEOUT}={raw!r} is not a finite number of seconds greater than 0")
     return value

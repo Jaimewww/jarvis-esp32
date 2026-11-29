@@ -223,7 +223,7 @@ JARVIS_STT=whisper .venv/bin/uvicorn app.main:app --port 8000
 | `JARVIS_STT` | `fake` (CI y pruebas usan el doble); `whisper` usa el servidor; otro valor falla al importar |
 | `JARVIS_STT_URL` | `http://127.0.0.1:8080/inference` |
 | `JARVIS_STT_LANGUAGE` | `es` (también `auto`) |
-| `JARVIS_STT_TIMEOUT_S` | `30`: plazo total en segundos por transcripción (envío y respuesta completa); un valor no numérico, `0` o negativo falla al crear el transcriptor (al arrancar el backend con `JARVIS_STT=whisper` o en `python -m app.stt`) con un error que nombra la variable y el valor |
+| `JARVIS_STT_TIMEOUT_S` | `30`: plazo total en segundos por transcripción (envío y respuesta completa); un valor no numérico, no finito (`inf`, `nan`), `0` o negativo falla al crear el transcriptor (al arrancar el backend con `JARVIS_STT=whisper` o en `python -m app.stt`) con un error que nombra la variable y el valor |
 | `JARVIS_STT_SLOW_MS` | `3000`: desde este tiempo de STT se avisa que whisper-server parece ir en CPU |
 
 En cada turno el backend emite `turn_stage` con `stage: "stt"`, `ms` y `text` (lo

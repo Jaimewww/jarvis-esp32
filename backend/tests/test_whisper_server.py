@@ -139,7 +139,7 @@ def test_make_transcriber_rejects_unknown_value():
 
 
 
-@pytest.mark.parametrize("value", ["abc", "0", "-1", "-0.5"])
+@pytest.mark.parametrize("value", ["abc", "0", "-1", "-0.5", "inf", "-inf", "nan"])
 def test_make_transcriber_rejects_invalid_timeout_naming_variable_and_value(value):
     env = {"JARVIS_STT": "whisper", "JARVIS_STT_TIMEOUT_S": value}
     with pytest.raises(ValueError) as err:
