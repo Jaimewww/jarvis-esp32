@@ -1,0 +1,69 @@
+# PC control stage c: basic cursor (move, click, scroll)
+
+Closes T15 of `odd/tasks/s2-round2.md` (S10, stage c of D20). Branch `feat/pc-cursor`
+(worktree `pi-cursor`). The agent moves, clicks and scrolls the pointer on explicit orders,
+without screenshots, through `wlrctl` (wlr-virtual-pointer, implemented by niri since v25.02).
+
+## Specs
+
+- S1 (scope, user choice 2026-12-03): "Básico: mover, clic y scroll (recomendado)" — option
+  text: "Es lo más rápido, sin llamar al modelo por cada paso. Las órdenes son explícitas
+  (\"clic\", \"bajá\", \"mové a la derecha\") y se puede animar el movimiento para que se vea
+  suave." The user asked first: "que es lo mas estetico y rapido?". No vision, no
+  screenshots in the cursor path, no extra model call per step. A move is animated: the
+  helper splits it into short relative steps so the pointer glides instead of jumping, and
+  the whole move stays well under a second.
+- S2 (click guard, user choice): "Activar focus-follows-mouse en niri (recomendado)" — option
+  text: "Con el foco siguiendo al mouse, la ventana bajo el puntero es la que tiene el foco.
+  Así, antes de cada clic se aplica la misma lista de bloqueo que al teclado." So: before every click the
+  helper applies `blocked_reason` to the focused window and refuses the click when it is
+  blocked; the precondition (`focus-follows-mouse` in the niri `input` block) is documented.
+- S3 (D20 guards, `docs/decisiones.md`): "Los resguardos van antes que el control: permiso con
+  vencimiento, parada de emergencia, lista de bloqueo y confirmación ante acciones
+  irreversibles. Las etapas b y c no se habilitan sin ellos." Every pointer action requires
+  the active grant (`_enabled()`), runs under the existing action lock and rate limit, and
+  the emergency stop (`jarvis-stop`) also stops a running `wlrctl`.
+- S4 (install, user choice): "Lo instalo yo ahora con paru" — `wlrctl` comes from AUR and is
+  documented next to `wtype` in `host/README.md`; like `wtype`, no installer checks it (L6).
+  The pointer op refuses at runtime with the media tools' "Falta … Pidele al usuario que lo
+  instale" message when `wlrctl` is missing, and the test bindir list covers it.
+  `wlrctl` syntax (man page v0.2.2): `pointer move <dx> <dy>` (pixels, positive right/down),
+  `pointer click [left|right|middle]`, `pointer scroll <dy> <dx>`.
+
+## Tasks
+
+- [x] T1 S1-S3 — `pointer` op in `jarvis-input` + `pc_pointer` tool in the Gentle Dot
+  extension, guards, tests, docs (host README, D20 stage c, D23 table). Route: gentle-ai-worker.
+  Risk: item 2 (permission guard and blocklist for a new input path). Commit: f77d07a
+- [x] T2 S3-S4 — runtime "Falta wlrctl" refusal, test bindir list, README; `jarvis-stop` stops
+  `wlrctl`. Route: same worker, separate commit. Commit: f77d07a (runtime refusal, bindir,
+  README), a0a8e82 (`jarvis-stop`)
+- [ ] T3 S1-S4 — live check on the user's niri session once `wlrctl` is installed: move,
+  click on an allowed window, click refused on a blocked window (terminal), scroll,
+  `jarvis-stop`. Route: inline with the user. Blocked: user runs `yay -S wlrctl` (sudo).
+- [ ] T4 — independent verify (item 2), RDD assess with escalate, PR, CI. Route: parent.
+
+## Log
+
+- L1 (2026-12-03, user): "si dale, avancemos con lo que dependa de nosotros". Context:
+  T15 (cursor, stage c) was open without a spec (s2-round2 L32).
+- L2 (2026-12-03, user): scope answer "que es lo mas estetico y rapido?", then chose
+  "Básico: mover, clic y scroll (recomendado)".
+- L3 (2026-12-03, user): click guard "Activar focus-follows-mouse en niri (recomendado)";
+  install "Lo instalo yo ahora con paru".
+- L4 (2026-12-03, evidence): niri 26.04 on the user's session; niri implements
+  wlr-virtual-pointer since v25.02 (release notes). `niri msg` has no pointer-position query,
+  hence S2. `wlrctl` is AUR-only (not in extra). `sudo` needs a password, so the agent cannot
+  install it: blocked on the user (`yay -S wlrctl`). `focus-follows-mouse` enabled in
+  `~/dotfiles/config/niri/config.kdl.in` (rendered with `bin/theme-render`; `niri validate`
+  OK). Plain `focus-follows-mouse` without `max-scroll-amount`, so partially visible windows
+  also take focus under the pointer and the guard stays sound.
+- L5 (2026-12-03, exploration): tools in `host/gentle-dot/extensions/pc-control.ts` and
+  `pc-control-core.ts` (`buildRequest`); helper dispatch `host/input/jarvis_input/server.py`
+  `_agent()` (~:408-440), grant `_enabled()` (~:173-260), blocklist
+  `host/input/jarvis_input/checks.py` `blocked_reason` (~:208), D23 `confirm_reasons` (~:611),
+  `jarvis-stop` in `host/bin/jarvis-stop` (`pkill -x wtype`).
+- L6 (2026-12-03, worker evidence): no installer checks `wtype`; the only installer is
+  `host/systemd/install.sh` and it checks neither `wtype` nor `grim`. `wtype` is a manual
+  install documented in `host/README.md`; media tools check at runtime with `shutil.which`.
+  Decision (parent): follow that pattern for `wlrctl` (S4 rewritten), no installer change.
