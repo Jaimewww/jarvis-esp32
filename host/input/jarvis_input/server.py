@@ -822,9 +822,7 @@ class Helper:
                 if text is not None:
                     unsent: bool | None = not (done and text.endswith("\n"))
                 else:
-                    unsent = checks.keys_leave_unsent(keys or [])
-                    if unsent is False and not done:
-                        unsent = None  # the Enter may not have been pressed
+                    unsent = checks.keys_leave_unsent(keys or [], failed=not done)
                 if unsent:
                     self._mark_unsent(window)
                 elif unsent is False:

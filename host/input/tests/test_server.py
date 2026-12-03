@@ -1574,10 +1574,12 @@ class PointerTest(Base):
 
     async def test_move_glides_in_short_steps_well_under_a_second(self) -> None:
         # S6: no wall clock; the steps and the pauses between them add up to well under a second.
+        # The patch reaches the shared asyncio.sleep (R3-001), so only the step pause is counted.
         real, pauses = asyncio.sleep, []
 
         async def spy(delay: float, *a: object, **k: object) -> object:
-            pauses.append(delay)
+            if delay == server.POINTER_STEP_PAUSE_S:
+                pauses.append(delay)
             return await real(delay, *a, **k)
 
         with mock.patch.object(server.asyncio, "sleep", spy):
@@ -1701,9 +1703,9 @@ class UnsentClickTest(Base):
     def clicks(self) -> int:
         return len([c for c in self.calls("wlrctl") if c["argv"][:2] == ["pointer", "click"]])
 
-    async def _click_asks(self, allow: bool) -> tuple[dict, dict]:
+    async def _click_asks(self, allow: bool, button: str = "left") -> tuple[dict, dict]:
         r, w = await self.subscribe()
-        task = asyncio.create_task(self.agent({"op": "pointer", "action": "click"}))
+        task = asyncio.create_task(self.agent({"op": "pointer", "action": "click", "button": button}))
         ev = await self.next_event(r)
         self.assertEqual(ev["event"], "confirm")
         await self.ask_on(r, w, {"op": "answer", "id": ev["id"], "allow": allow})
@@ -1822,6 +1824,31 @@ class UnsentClickTest(Base):
         self.assertIn("Notas", ev["message"])
         self.assertEqual(self.calls("wlrctl")[-1]["argv"], ["pointer", "click", "middle"])
 
+    async def test_confirmed_middle_click_clears_all_marks_then_marks_its_window(self) -> None:
+        # R3-003: the confirmed click clears every mark, then its paste marks its own window.
+        await self._two_marks()
+        res, _ = await self._click_asks(allow=True, button="middle")
+        self.assertEqual(res, {"ok": True})
+        self.focus(EDITOR)
+        res, ev = await self._click_asks(allow=False)
+        self.assertFalse(res["ok"])
+        pending = ev["message"].split("no mandó Enter en")[1]
+        self.assertIn("recetas", pending)
+        self.assertNotIn("Notas", pending)
+        self.assertNotIn("Gmail", pending)
+
+    async def test_failed_middle_click_marks_the_window(self) -> None:
+        # R3-003: a failed middle click may have pasted, so it counts as pending.
+        (self.fake / "wlrctl_exit").write_text("1")
+        res = await self._click_middle_no_prompt()
+        self.assertFalse(res["ok"])
+        self.assertIn("wlrctl", res["error"])
+        (self.fake / "wlrctl_exit").write_text("0")
+        self.focus(SEARCH)
+        res, ev = await self._click_asks(allow=False)
+        self.assertFalse(res["ok"])
+        self.assertIn("Notas", ev["message"])
+
     async def _click_middle_no_prompt(self) -> dict:
         r, w = await self.subscribe()
         res = await self.agent({"op": "pointer", "action": "click", "button": "middle"})
@@ -1873,6 +1900,37 @@ class UnsentClickTest(Base):
         # navigation keys do not clear text typed before them either
         self.assertEqual(await self.agent({"op": "type", "text": "hola"}), {"ok": True})
         self.assertEqual(await self.agent({"op": "key", "keys": "Left ctrl+End"}), {"ok": True})
+        res, _ = await self._click_asks(allow=False)
+        self.assertFalse(res["ok"])
+
+    async def test_failed_type_ending_in_newline_marks_it(self) -> None:
+        # R3-002: a failed run may have stopped before the newline, so the text counts as pending.
+        (self.fake / "wtype_exit").write_text("1")
+        self.assertFalse((await self.agent({"op": "type", "text": "hola\n"}))["ok"])
+        (self.fake / "wtype_exit").write_text("0")
+        res, ev = await self._click_asks(allow=False)
+        self.assertFalse(res["ok"])
+        self.assertIn("Notas", ev["message"])
+
+    async def test_failed_key_op_with_typing_then_enter_marks_it(self) -> None:
+        # R1-001, R3-002: the run may have stopped after typing and before the Enter.
+        (self.fake / "wtype_exit").write_text("1")
+        self.assertFalse((await self.agent({"op": "key", "keys": "x y Return"}))["ok"])
+        (self.fake / "wtype_exit").write_text("0")
+        res, ev = await self._click_asks(allow=False)
+        self.assertFalse(res["ok"])
+        self.assertIn("Notas", ev["message"])
+
+    async def test_failed_bare_enter_changes_nothing(self) -> None:
+        # nothing typed in the op: it neither marks nor clears (the Enter may not have run)
+        (self.fake / "wtype_exit").write_text("1")
+        self.assertFalse((await self.agent({"op": "key", "keys": "Return"}))["ok"])
+        (self.fake / "wtype_exit").write_text("0")
+        self.assertEqual(await self._click_no_prompt(), {"ok": True})
+        self.assertEqual(await self.agent({"op": "type", "text": "hola"}), {"ok": True})
+        (self.fake / "wtype_exit").write_text("1")
+        self.assertFalse((await self.agent({"op": "key", "keys": "Return"}))["ok"])
+        (self.fake / "wtype_exit").write_text("0")
         res, _ = await self._click_asks(allow=False)
         self.assertFalse(res["ok"])
 
