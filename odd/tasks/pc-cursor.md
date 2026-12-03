@@ -34,6 +34,9 @@ without screenshots, through `wlrctl` (wlr-virtual-pointer, implemented by niri 
   escribió en la ventana y no mandó Enter, el siguiente clic ahí pide tu confirmación. El
   resto de los clics siguen igual de rápidos." The click goes through the existing D23
   confirmation (same prompt, same timeout); other clicks keep S2/S3 only.
+  Amended by L10 (M2): while ANY window has typed-but-unsent text, every click asks,
+  whatever window has focus; the prompt names the window(s) with unsent text; a confirmed
+  click clears all marks, a refused one clears none.
 - S6 (review findings R3-001, R3-002): a test proves a revoke during a multi-step move stops
   the remaining `wlrctl` steps and the request gets the OFF message; the move-timing test
   stops depending on wall-clock time on a loaded runner.
@@ -55,6 +58,8 @@ without screenshots, through `wlrctl` (wlr-virtual-pointer, implemented by niri 
 - [x] T7 S5 — fixes from L9: mark cleared only on a confirmed click or Enter; `key` ops that
   type characters or paste mark unsent unless the sequence ends in Enter; no re-mark after a
   revoke; blocklist re-checked after a confirmed click. Route: same worker. Commit: f49a73f
+- [x] T8 S5 (L10) — any click asks while any window has unsent text. Route: same worker.
+  Commit: 7573e79
 - [ ] T3 S1-S5 — live check on the user's niri session once `wlrctl` is installed: move,
   click on an allowed window, click refused on a blocked window (terminal), scroll,
   `jarvis-stop`. Route: inline with the user. Blocked: user runs `yay -S wlrctl` (sudo).
@@ -95,6 +100,11 @@ without screenshots, through `wlrctl` (wlr-virtual-pointer, implemented by niri 
   blocklist re-check after a confirmed click). Parent decision: fix H1, M1, L1, L2 in T7 (S5).
   M2 (keyboard focus moved by `pc_focus_window` while the pointer stays elsewhere, so the
   click checks the wrong window) is an S2 design limit: goes to the user and T3.
+- L10 (2026-12-03, user, on M2): chose "Preguntar en cualquier clic si hay texto sin enviar
+  (recomendado)" — "Mientras alguna ventana tenga texto sin enviar, todo clic pide
+  confirmación, sin importar la ventana. Como es poco común escribir sin Enter, casi nunca
+  pregunta de más." T7 (f49a73f) fixed H1, M1 (rule: text typed or pasted after the last
+  Enter leaves it unsent), L1, L2.
 - L8 (2026-12-03, user): on R1-001 chose "Confirmar el clic si hay texto escrito sin enviar
   (recomendado)" (S5). R1-002/R3-003 (focus-follows-mouse unchecked at runtime) stay
   documented per S2. R3-001/R3-002 taken by the parent as S6.
