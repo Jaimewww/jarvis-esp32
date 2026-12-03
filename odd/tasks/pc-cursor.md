@@ -63,6 +63,8 @@ without screenshots, through `wlrctl` (wlr-virtual-pointer, implemented by niri 
 - [x] T9 S5 (L11) — M1 by exclusion: every key without ctrl/alt/logo (altgr allowed) types
   unless it is in an explicit non-typing list; marks cleared only after `wlrctl` clicked; a
   middle click marks the focused window unsent. Route: same worker. Commit: 0a2ca07
+- [x] T10 S5 (L12) — XF86Paste counts as a paste; only a bare Enter sends (an Enter with any
+  modifier keeps the text unsent). Route: inline. Commit: 4e70df7
 - [ ] T3 S1-S5 — live check on the user's niri session once `wlrctl` is installed: move,
   click on an allowed window, click refused on a blocked window (terminal), scroll,
   `jarvis-stop`. Route: inline with the user. Blocked: user runs `yay -S wlrctl` (sudo).
@@ -113,6 +115,10 @@ without screenshots, through `wlrctl` (wlr-virtual-pointer, implemented by niri 
   `KP_1`, `at`, `ntilde`, `aacute`, `parenleft`, `altgr+2` type without marking. Low: marks
   cleared before `wlrctl` runs, lost if it fails; a middle click pastes the primary selection
   unmarked. Parent decision: T9 fixes all three.
+- L12 (2026-12-03, verify on 67eafe3..1b116c3): S5 fails on `XF86Paste` (pastes, treated as a
+  non-typing XF86 key) and, pre-existing, `x shift+Return` counting as sent although Shift+Enter
+  is a new line in most chats. Lows left as is (extra or missing prompt only in edge editors):
+  Tab inserting a tab in some editors, `super+v` clipboard history. Parent decision: T10 inline.
 - L8 (2026-12-03, user): on R1-001 chose "Confirmar el clic si hay texto escrito sin enviar
   (recomendado)" (S5). R1-002/R3-003 (focus-follows-mouse unchecked at runtime) stay
   documented per S2. R3-001/R3-002 taken by the parent as S6.
