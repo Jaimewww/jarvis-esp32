@@ -1573,16 +1573,37 @@ class PointerTest(Base):
         return [c["argv"] for c in self.calls("wlrctl")]
 
     async def test_move_glides_in_short_steps_well_under_a_second(self) -> None:
-        start = time.monotonic()
-        res = await self.agent({"op": "pointer", "action": "move", "dx": 300, "dy": -120})
-        elapsed = time.monotonic() - start
+        # S6: no wall clock; the steps and the pauses between them add up to well under a second.
+        real, pauses = asyncio.sleep, []
+
+        async def spy(delay: float, *a: object, **k: object) -> object:
+            pauses.append(delay)
+            return await real(delay, *a, **k)
+
+        with mock.patch.object(server.asyncio, "sleep", spy):
+            res = await self.agent({"op": "pointer", "action": "move", "dx": 300, "dy": -120})
         self.assertEqual(res, {"ok": True})
         argvs = self.wlrctl()
-        self.assertGreater(len(argvs), 1)
+        self.assertEqual(len(argvs), server.checks.POINTER_MOVE_STEPS)
         self.assertTrue(all(a[:2] == ["pointer", "move"] and len(a) == 4 for a in argvs), argvs)
         self.assertEqual((sum(int(a[2]) for a in argvs), sum(int(a[3]) for a in argvs)), (300, -120))
-        self.assertLess(elapsed, 1.0)
+        self.assertEqual(pauses, [server.POINTER_STEP_PAUSE_S] * (len(argvs) - 1))
+        self.assertLess(sum(pauses), 0.5)
         self.assertEqual(self.calls("niri"), [])  # a move reads no window
+
+    async def test_revoke_during_a_move_stops_the_remaining_steps(self) -> None:
+        real = self.helper._run
+
+        async def run(argv: list[str], **kw: Any) -> tuple[int, bytes]:
+            out = await real(argv, **kw)
+            if argv[0] == "wlrctl" and len(self.calls("wlrctl")) == 2:
+                self.assertTrue((await self.control({"op": "revoke"}))["ok"])
+            return out
+
+        with mock.patch.object(self.helper, "_run", run):
+            res = await self.agent({"op": "pointer", "action": "move", "dx": 300})
+        self.assertEqual(res, {"ok": False, "error": server.OFF})
+        self.assertEqual(len(self.calls("wlrctl")), 2)  # 10 of the 12 steps never ran
 
     async def test_click_checks_the_focused_window_then_clicks(self) -> None:
         for req, button in [({}, "left"), ({"button": "left"}, "left"), ({"button": "right"}, "right"),
