@@ -12,7 +12,7 @@
 # 2. Sends {"type":"abort"} to the Gentle Dot daemon (ws://127.0.0.1:${GENTLE_DOT_PORT:-4317}/ws,
 #    hello with protocol 1 and the token read from ${GENTLE_DOT_DATA_DIR:-~/.gentle-dot}/token;
 #    the token is never printed).
-# 3. Backup: kills any running wtype (pkill -x wtype).
+# 3. Backup: kills any running wtype or wlrctl (pkill -x wtype, pkill -x wlrctl).
 # Always exits 0 and prints what happened. JARVIS_STOP_NOTIFY=0 skips the desktop notification.
 # S15: root-owned directories only, set before anything runs, so a python3, timeout or pkill
 # planted in a user-writable directory on the caller's PATH is never used; python is the
@@ -163,9 +163,11 @@ PY
 fi
 
 if command -v pkill >/dev/null 2>&1; then
-	if pkill -x wtype 2>/dev/null; then say "wtype detenido"; else say "no había wtype corriendo"; fi
+	for tool in wtype wlrctl; do
+		if pkill -x "${tool}" 2>/dev/null; then say "${tool} detenido"; else say "no había ${tool} corriendo"; fi
+	done
 else
-	say "aviso: sin pkill; no se revisó wtype"
+	say "aviso: sin pkill; no se revisaron wtype ni wlrctl"
 fi
 
 if [[ "${JARVIS_STOP_NOTIFY:-1}" != 0 ]] && command -v notify-send >/dev/null 2>&1; then

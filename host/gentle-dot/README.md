@@ -79,7 +79,7 @@ Antes de cada turno del usuario la extensión agrega un mensaje oculto (`before_
 `jarvis-stop` manda `{"op":"revoke"}` a `$XDG_RUNTIME_DIR/jarvis-control/control.sock` (la
 llave principal), después `{"type":"abort"}` al daemon (`ws://127.0.0.1:${GENTLE_DOT_PORT:-4317}/ws`,
 hello con protocolo 1 y el token leído de `${GENTLE_DOT_DATA_DIR:-~/.gentle-dot}/token`, que
-nunca imprime) y, de respaldo, `pkill -x wtype`. Si el ayudante o el daemon no están, lo dice
+nunca imprime) y, de respaldo, `pkill -x wtype` y `pkill -x wlrctl`. Si el ayudante o el daemon no están, lo dice
 y sigue (sin ayudante no hay permiso activo). Siempre sale con 0; si hay `notify-send`, avisa
 en el escritorio (`JARVIS_STOP_NOTIFY=0` lo apaga).
 

@@ -708,7 +708,8 @@ líneas; solo la TUI y `jarvis-stop`). Ya no escribe ningún archivo de permiso.
   `XDG_RUNTIME_DIR is not set: PC control needs your session's private runtime directory. …`.
 
 **Parada de emergencia: `Alt+Shift+Esc`.** Ejecuta `jarvis-stop` (`host/bin/`), que manda
-`revoke` por `control.sock` y `{"type":"abort"}` al daemon para cortar la tarea. El atajo lo
+`revoke` por `control.sock` y `{"type":"abort"}` al daemon para cortar la tarea, y de
+respaldo corta cualquier `wtype` o `wlrctl` que siga corriendo (`pkill -x`). El atajo lo
 agrega cada uno en niri, en `~/.config/niri/binds.kdl`, por ejemplo
 `Alt+Shift+Escape { spawn "jarvis-stop"; }`.
 
