@@ -129,6 +129,11 @@ without screenshots, through `wlrctl` (wlr-virtual-pointer, implemented by niri 
   (should mark); R3-001 the move-timing spy patches the shared `asyncio.sleep`; R3-002 no test
   for failed type/key bookkeeping; R3-003 no test for a middle click with pending marks or a
   failed middle click.
+- L14 (2026-12-03, evidence): PR #54 merged (787450f). T11 on fix/pc-cursor-followups (140d9a3):
+  independent verify passed R1-001, R3-001..003; suites jarvis-input 301 OK, gentle-dot 125/125,
+  jarvis-stop 26/26, install 331/331. RDD review (risk, reliability) approved, lineage
+  review-41e21aaeac650472; one advisory (the timing spy only sees pauses equal to the step
+  pause), left as is: it is the trade-off R3-001 asked for and no other pause exists today.
 - L8 (2026-12-03, user): on R1-001 chose "Confirmar el clic si hay texto escrito sin enviar
   (recomendado)" (S5). R1-002/R3-003 (focus-follows-mouse unchecked at runtime) stay
   documented per S2. R3-001/R3-002 taken by the parent as S6.
