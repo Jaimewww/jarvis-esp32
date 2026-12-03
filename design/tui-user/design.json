@@ -1,0 +1,56 @@
+{
+  "title": "Jarvis TUI: user version",
+  "brief": "User version of the Jarvis host TUI (Textual, 140x40), starting from 02 Timeline. For the person who talks to the ESP32 voice device or types: at a glance, whether Jarvis is listening, thinking, speaking or busy; what it understood, what it answered, what it did on the PC, what failed and what to do now, and where to type. No developer detail.",
+  "feature": "odd/tasks/s2-track.md",
+  "artboards": [
+    {
+      "file": "01-story.html",
+      "title": "Story",
+      "tradeoff": "Each exchange reads as said, answered, done; long days mean scrolling",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "02-focus.html",
+      "title": "Focus",
+      "tradeoff": "The live moment is unmissable; earlier exchanges get less room",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "03-chat.html",
+      "title": "Chat",
+      "tradeoff": "Familiar messenger thread; the live state is only a small bottom bar",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "04-two-lanes.html",
+      "title": "Two lanes",
+      "tradeoff": "Each PC change sits beside its request; talk-only exchanges leave the lane empty",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "05-calm.html",
+      "title": "Calm",
+      "tradeoff": "Readable from a distance; earlier exchanges stay folded until opened",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "06-story-chat.html",
+      "title": "Story chat",
+      "tradeoff": "Messenger thread with said, answered, done and a live header; fewer exchanges fit",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "08-story-chat-polished.html",
+      "title": "Story chat polished",
+      "tradeoff": "Hero header and a time rail beside the thread; the large lettering costs header height",
+      "width": 1440,
+      "height": 900
+    }
+  ]
+}

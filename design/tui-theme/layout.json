@@ -1,0 +1,29 @@
+{
+  "arrangement": "free",
+  "positions": {
+    "01-teal.html": {
+      "x": 0,
+      "y": 0
+    },
+    "02-plum.html": {
+      "x": 1552,
+      "y": 0
+    },
+    "03-graphite.html": {
+      "x": 3072,
+      "y": 0
+    },
+    "04-paper.html": {
+      "x": 4592,
+      "y": 0
+    },
+    "05-gentleman-cute.html": {
+      "x": 6112,
+      "y": 0
+    },
+    "06-gentleman-sexy.html": {
+      "x": 7632,
+      "y": 0
+    }
+  }
+}
