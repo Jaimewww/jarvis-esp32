@@ -60,6 +60,9 @@ without screenshots, through `wlrctl` (wlr-virtual-pointer, implemented by niri 
   revoke; blocklist re-checked after a confirmed click. Route: same worker. Commit: f49a73f
 - [x] T8 S5 (L10) — any click asks while any window has unsent text. Route: same worker.
   Commit: 7573e79
+- [x] T9 S5 (L11) — M1 by exclusion: every key without ctrl/alt/logo (altgr allowed) types
+  unless it is in an explicit non-typing list; marks cleared only after `wlrctl` clicked; a
+  middle click marks the focused window unsent. Route: same worker. Commit: 0a2ca07
 - [ ] T3 S1-S5 — live check on the user's niri session once `wlrctl` is installed: move,
   click on an allowed window, click refused on a blocked window (terminal), scroll,
   `jarvis-stop`. Route: inline with the user. Blocked: user runs `yay -S wlrctl` (sudo).
@@ -105,6 +108,11 @@ without screenshots, through `wlrctl` (wlr-virtual-pointer, implemented by niri 
   confirmación, sin importar la ventana. Como es poco común escribir sin Enter, casi nunca
   pregunta de más." T7 (f49a73f) fixed H1, M1 (rule: text typed or pasted after the last
   Enter leaves it unsent), L1, L2.
+- L11 (2026-12-03, re-verify on 05c1c85..67eafe3): H1, M2/L10, L1, L2 pass; S5 still fails on
+  M1: `keys_leave_unsent` counts a key as typing only if 1 char or in `_CHAR_NAMES`, so
+  `KP_1`, `at`, `ntilde`, `aacute`, `parenleft`, `altgr+2` type without marking. Low: marks
+  cleared before `wlrctl` runs, lost if it fails; a middle click pastes the primary selection
+  unmarked. Parent decision: T9 fixes all three.
 - L8 (2026-12-03, user): on R1-001 chose "Confirmar el clic si hay texto escrito sin enviar
   (recomendado)" (S5). R1-002/R3-003 (focus-follows-mouse unchecked at runtime) stay
   documented per S2. R3-001/R3-002 taken by the parent as S6.
