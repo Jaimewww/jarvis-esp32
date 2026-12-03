@@ -29,6 +29,14 @@ without screenshots, through `wlrctl` (wlr-virtual-pointer, implemented by niri 
   instale" message when `wlrctl` is missing, and the test bindir list covers it.
   `wlrctl` syntax (man page v0.2.2): `pointer move <dx> <dy>` (pixels, positive right/down),
   `pointer click [left|right|middle]`, `pointer scroll <dy> <dx>`.
+- S5 (click-to-submit guard, user choice on review finding R1-001): "Confirmar el clic si hay
+  texto escrito sin enviar (recomendado)" — option text: "Si en ese turno el agente
+  escribió en la ventana y no mandó Enter, el siguiente clic ahí pide tu confirmación. El
+  resto de los clics siguen igual de rápidos." The click goes through the existing D23
+  confirmation (same prompt, same timeout); other clicks keep S2/S3 only.
+- S6 (review findings R3-001, R3-002): a test proves a revoke during a multi-step move stops
+  the remaining `wlrctl` steps and the request gets the OFF message; the move-timing test
+  stops depending on wall-clock time on a loaded runner.
 
 ## Tasks
 
@@ -38,7 +46,13 @@ without screenshots, through `wlrctl` (wlr-virtual-pointer, implemented by niri 
 - [x] T2 S3-S4 — runtime "Falta wlrctl" refusal, test bindir list, README; `jarvis-stop` stops
   `wlrctl`. Route: same worker, separate commit. Commit: f77d07a (runtime refusal, bindir,
   README), a0a8e82 (`jarvis-stop`)
-- [ ] T3 S1-S4 — live check on the user's niri session once `wlrctl` is installed: move,
+- [x] T5 S5 — confirm a click on a window with typed-but-unsent text (D23), tests, D23 row and
+  READMEs. Route: gentle-ai-worker. Risk: item 2. Commit: 80f5225. "En ese turno" maps to
+  the grant: the helper has no turn notion, so the pending text lasts until an Enter in that
+  window, a click there (allowed or refused) or the end of the grant.
+- [x] T6 S6 — revoke-mid-move test + OFF message; deterministic timing test. Route: same
+  worker, separate commit. Commit: 9b95f08 (tests only: the code already answered OFF)
+- [ ] T3 S1-S5 — live check on the user's niri session once `wlrctl` is installed: move,
   click on an allowed window, click refused on a blocked window (terminal), scroll,
   `jarvis-stop`. Route: inline with the user. Blocked: user runs `yay -S wlrctl` (sudo).
 - [ ] T4 — independent verify (item 2), RDD assess with escalate, PR, CI. Route: parent.
@@ -67,3 +81,10 @@ without screenshots, through `wlrctl` (wlr-virtual-pointer, implemented by niri 
   `host/systemd/install.sh` and it checks neither `wtype` nor `grim`. `wtype` is a manual
   install documented in `host/README.md`; media tools check at runtime with `shutil.which`.
   Decision (parent): follow that pattern for `wlrctl` (S4 rewritten), no installer change.
+- L7 (2026-12-03, evidence): T1/T2 committed (f77d07a, a0a8e82); independent verify passed
+  S1-S4; RDD review (risk, resilience, reliability) approved and closed, lineage
+  review-58c9dd8f705da418, 5 advisory findings; PR #54 opened, CI green. Not merged: S5/S6
+  first.
+- L8 (2026-12-03, user): on R1-001 chose "Confirmar el clic si hay texto escrito sin enviar
+  (recomendado)" (S5). R1-002/R3-003 (focus-follows-mouse unchecked at runtime) stay
+  documented per S2. R3-001/R3-002 taken by the parent as S6.
