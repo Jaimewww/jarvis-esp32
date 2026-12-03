@@ -65,8 +65,8 @@ without screenshots, through `wlrctl` (wlr-virtual-pointer, implemented by niri 
   middle click marks the focused window unsent. Route: same worker. Commit: 0a2ca07
 - [x] T10 S5 (L12) — XF86Paste counts as a paste; only a bare Enter sends (an Enter with any
   modifier keeps the text unsent). Route: inline. Commit: 4e70df7
-- [ ] T11 S5-S6 (L13) — follow-ups R1-001, R3-001, R3-002, R3-003. Route: TBD (after merge).
-  Commit: —
+- [x] T11 S5-S6 (L13) — follow-ups R1-001, R3-001, R3-002, R3-003. Route: gentle-ai-worker
+  (branch `fix/pc-cursor-followups`). Commit: 140d9a3
 - [ ] T3 S1-S5 — live check on the user's niri session once `wlrctl` is installed: move,
   click on an allowed window, click refused on a blocked window (terminal), scroll,
   `jarvis-stop`. Route: inline with the user. Blocked: user runs `yay -S wlrctl` (sudo).
