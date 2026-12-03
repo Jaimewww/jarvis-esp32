@@ -51,7 +51,8 @@ through the `pc_*` tools, which ask the separate `jarvis-input` helper to do it.
 - A click hits the window under the pointer; a blocked window (terminal, passwords, settings)
   is refused. To type or press keys use the keyboard tools, never clicks.
 - After typing in a window without pressing Enter, a click on that window asks the user first
-  (it could send the text); if they refuse, the click is not made.
+  (it could send the text); if they refuse, the click is not made and the next click there asks
+  again.
 
 ## Keyboard and screenshots (PC control)
 

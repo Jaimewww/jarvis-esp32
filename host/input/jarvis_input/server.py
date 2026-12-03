@@ -576,9 +576,8 @@ class Helper:
         return {"ok": True}
 
     async def _confirm_unsent_click(self, window: checks.FocusedWindow) -> None:
-        """S5 (D23): a click could send the text typed there without Enter; ask first. Asked once:
-        allowed or not, the text no longer counts as pending."""
-        self._unsent.discard(window.id)
+        """S5 (D23): a click could send the text typed there without Enter; ask first. Only a
+        confirmed click that is about to run clears the mark: a refused one changes nothing."""
         message = (f"hacer clic en {window.app_id or '?'} («{window.title[:80]}»). Jarvis escribió "
                    "texto en esta ventana y no mandó Enter (texto sin enviar): un clic podría enviarlo.")
         if not await self._confirm("¿Permitir que Jarvis haga clic?", message):
@@ -587,6 +586,10 @@ class Helper:
         again = await self._focus()  # the pointer may have moved to another window while asking
         if again is None or again.id != window.id:
             raise Deny("El foco cambió mientras se pedía confirmación; no se hizo clic.")
+        reason = checks.blocked_reason(again, screenshot=False)  # its title may have changed
+        if reason:
+            raise Deny(f"{reason} No se hace clic.")
+        self._unsent.discard(window.id)
 
     async def _list_windows(self) -> list[checks.Window]:
         unreadable = "No pude leer la lista de ventanas (niri)."
@@ -794,14 +797,19 @@ class Helper:
         finally:
             if ran:
                 self._tails.record(window.id, typed)
+            if ran and self._enabled():  # a revoke or expiry already cleared every mark (L1)
                 # S5: typed text is pending until an Enter ran in the same window; a cut or failed
                 # text may have typed any part of it, so it counts as pending too.
-                sent = done and (text.endswith("\n") if text is not None
-                                 else keys is not None and checks.presses_return(keys))
-                if sent:
-                    self._unsent.discard(window.id)
-                elif text is not None:
+                if text is not None:
+                    unsent: bool | None = not (done and text.endswith("\n"))
+                else:
+                    unsent = checks.keys_leave_unsent(keys or [])
+                    if unsent is False and not done:
+                        unsent = None  # the Enter may not have been pressed
+                if unsent:
                     self._unsent.add(window.id)
+                elif unsent is False:
+                    self._unsent.discard(window.id)
             if target is not None:
                 await self._restore_focus(prev_id, target.id)
         return {"ok": True} if target is None else {"ok": True, "window_id": target.id}

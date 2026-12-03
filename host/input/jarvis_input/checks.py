@@ -644,6 +644,20 @@ def next_tail(tail: KeyTail, *, keys: list[str] | None = None, text: str | None 
     return KeyTail(after.recent, after.select_all or tail.select_all, after.corner or tail.corner)
 
 
+def keys_leave_unsent(args: list[str]) -> bool | None:
+    """S5: whether a key op that ran leaves typed text unsent in its window (True), sends it
+    (False: an Enter with nothing typed or pasted after it), or does not change it (None: only
+    moves, selects or deletes). `args` is parse_keys output."""
+    state: bool | None = None
+    for mods, key in key_combos(args):
+        if key in _RETURN_KEYS:
+            state = False
+        elif (not mods & _COMMAND_MODS and (len(key) == 1 or key in _CHAR_NAMES)) or (
+                "ctrl" in mods and key == "v") or (mods == _SHIFT and key in _INSERT_KEYS):
+            state = True  # types a character or pastes
+    return state
+
+
 class KeyTails:
     """The tail of the last action typed into each window (L17 (a), T16): memory only, at most
     `size` windows (the least recently recorded one is forgotten), each entry forgotten `ttl`

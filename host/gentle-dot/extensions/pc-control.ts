@@ -249,7 +249,7 @@ export default function pcControl(pi: ExtensionAPI) {
 		name: "pc_pointer",
 		label: "Cursor",
 		description:
-			'Moves, clicks or scrolls the mouse pointer, only on explicit cursor orders from the user ("clic", "bajá", "mové a la derecha"). move: dx/dy in pixels relative to where the pointer is (positive = right/down), it glides there. click: left (default), right or middle; it hits the window under the pointer, and blocked windows (terminals, password managers, settings, security prompts) are refused. scroll: up or down, amount in wheel steps (default 3). There is no screenshot or pointer position: for typing or shortcuts prefer pc_type/pc_key/pc_write_in/pc_run. Needs the user\'s /control on permission.',
+			'Moves, clicks or scrolls the mouse pointer, only on explicit cursor orders from the user ("clic", "bajá", "mové a la derecha"). move: dx/dy in pixels relative to where the pointer is (positive = right/down), it glides there. click: left (default), right or middle; it hits the window under the pointer, and blocked windows (terminals, password managers, settings, security prompts) are refused; after you typed in that window without Enter, the click asks the user first. scroll: up or down, amount in wheel steps (default 3). There is no screenshot or pointer position: for typing or shortcuts prefer pc_type/pc_key/pc_write_in/pc_run. Needs the user\'s /control on permission.',
 		promptSnippet: "pc_pointer: move, click or scroll the mouse on explicit cursor orders",
 		parameters: Type.Object({
 			action: StringEnum(POINTER_ACTIONS, { description: "move, click or scroll." }),

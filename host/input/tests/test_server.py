@@ -1729,9 +1729,21 @@ class UnsentClickTest(Base):
         self.assertIn("Notas", ev["message"])
         self.assertIn("sin enviar", ev["message"])
         self.assertEqual(self.clicks(), 0)
-        # the refused click cleared it: the next click there is fast again
-        self.assertEqual(await self._click_no_prompt(), {"ok": True})
-        self.assertEqual(self.clicks(), 1)
+        # D23: a refused action changes nothing, so the next click there asks again (H1)
+        res, _ = await self._click_asks(allow=False)
+        self.assertFalse(res["ok"])
+        self.assertEqual(self.clicks(), 0)
+
+    async def test_timed_out_click_keeps_it_pending(self) -> None:
+        self.assertEqual(await self.agent({"op": "type", "text": "hola"}), {"ok": True})
+        r, w = await self.subscribe()
+        res = await self.agent({"op": "pointer", "action": "click"})  # nobody answers
+        self.assertFalse(res["ok"])
+        self.assertEqual((await self.next_event(r))["event"], "confirm")
+        w.close()
+        res, _ = await self._click_asks(allow=False)
+        self.assertFalse(res["ok"])
+        self.assertEqual(self.clicks(), 0)
 
     async def test_confirmed_click_runs_once_then_clears(self) -> None:
         self.assertEqual(await self.agent({"op": "type", "text": "hola"}), {"ok": True})
@@ -1774,6 +1786,53 @@ class UnsentClickTest(Base):
         self.assertEqual(await self.agent({"op": "type", "text": "hola"}), {"ok": True})
         res = await self.agent({"op": "pointer", "action": "click"})
         self.assertFalse(res["ok"])
+        self.assertEqual(self.clicks(), 0)
+        res, _ = await self._click_asks(allow=False)  # still pending once a TUI is there (H1)
+        self.assertFalse(res["ok"])
+        self.assertEqual(self.clicks(), 0)
+
+    async def test_keys_that_type_or_paste_mark_it(self) -> None:
+        # M1: a key op that types characters or pastes leaves unsent text, unless nothing is
+        # typed or pasted after its last Enter.
+        for keys in ["h o l a", "space", "ctrl+v", "ctrl+shift+v", "shift+Insert", "Return x y",
+                     "x Return ctrl+v"]:
+            self.assertEqual(await self.agent({"op": "key", "keys": keys}), {"ok": True}, keys)
+            res, _ = await self._click_asks(allow=True)
+            self.assertEqual(res, {"ok": True}, keys)
+
+    async def test_keys_ending_in_enter_or_only_moving_leave_it_alone(self) -> None:
+        for keys in ["x y Return", "ctrl+v Return", "Left", "ctrl+l", "shift+Tab"]:
+            self.assertEqual(await self.agent({"op": "key", "keys": keys}), {"ok": True}, keys)
+            self.assertEqual(await self._click_no_prompt(), {"ok": True}, keys)
+        # navigation keys do not clear text typed before them either
+        self.assertEqual(await self.agent({"op": "type", "text": "hola"}), {"ok": True})
+        self.assertEqual(await self.agent({"op": "key", "keys": "Left ctrl+End"}), {"ok": True})
+        res, _ = await self._click_asks(allow=False)
+        self.assertFalse(res["ok"])
+
+    async def test_revoke_while_typing_does_not_mark_it(self) -> None:
+        # L1: the typing was cut by a revoke; the next grant starts clean.
+        real = self.helper._run
+
+        async def run(argv: list[str], **kw: Any) -> tuple[int, bytes]:
+            out = await real(argv, **kw)
+            if argv[0] == "wtype":
+                self.assertTrue((await self.control({"op": "revoke"}))["ok"])
+            return out
+
+        with mock.patch.object(self.helper, "_run", run):
+            res = await self.agent({"op": "type", "text": "hola"})
+        self.assertEqual(res, {"ok": True})  # the text was typed; the revoke came right after
+        await self.grant()
+        self.assertEqual(await self._click_no_prompt(), {"ok": True})
+
+    async def test_blocked_window_after_confirming_clicks_nothing(self) -> None:
+        # L2: same window id, but after the prompt it is a blocked window (a security dialog title).
+        self.assertEqual(await self.agent({"op": "type", "text": "hola"}), {"ok": True})
+        self.focus(EDITOR, {**EDITOR, "title": "Authentication Required"})
+        res, _ = await self._click_asks(allow=True)
+        self.assertFalse(res["ok"])
+        self.assertIn("bloqueo", res["error"])
         self.assertEqual(self.clicks(), 0)
 
     async def test_focus_change_while_asking_clicks_nothing(self) -> None:

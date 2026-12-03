@@ -187,12 +187,15 @@ everything else as `-k`: key names, or `0x…` keysyms for text, so argv has no 
   `wlrctl` run (revoke kills a running one). Before every click the focused window gets the
   keyboard blocklist (`blocked_reason`, terminals included) and no focused or a blocked window =
   refused: with niri's `focus-follows-mouse` the focused window is the one under the pointer.
-  No confirmation (D23), except S5 of `odd/tasks/pc-cursor.md`: after a `type` into a window
-  with no Enter after it in that window (a `key` that presses Return/KP_Enter, or a text ending
-  in a newline), the next click on that window asks first with the D23 prompt and timeout (a
-  click could send the typed text) and, once allowed, re-reads the focus and clicks only if it
-  did not change. A cut or failed text counts as pending too. Allowed or not, that click clears
-  it; revoke and expiry clear every window. The helper has no notion of the agent's turn, so the
+  No confirmation (D23), except S5 of `odd/tasks/pc-cursor.md`: after a `type` into a window,
+  or a `key` that types characters or pastes (`ctrl+v`, `ctrl+shift+v`, `shift+Insert`), with
+  no Enter after it in that window (a `key` whose last Enter has nothing typed or pasted after
+  it, or a text ending in a newline), the next click on that window asks first with the D23
+  prompt and timeout (a click could send the typed text) and, once allowed, re-reads the focus
+  and clicks only if it is the same window and not blocklisted. A cut or failed text counts as
+  pending too; keys that only move, select or delete change nothing. Only a confirmed click
+  clears it (a refused one changes nothing, so the next click asks again); revoke and expiry
+  clear every window, and an action cut by a revoke marks nothing. The helper has no notion of the agent's turn, so the
   pending text lasts the grant. Other clicks never ask. `wlrctl` not on `PATH` = "Falta wlrctl … Pídele al usuario que lo
   instale". Timeout 3 s per run.
 
