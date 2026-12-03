@@ -65,6 +65,8 @@ without screenshots, through `wlrctl` (wlr-virtual-pointer, implemented by niri 
   middle click marks the focused window unsent. Route: same worker. Commit: 0a2ca07
 - [x] T10 S5 (L12) — XF86Paste counts as a paste; only a bare Enter sends (an Enter with any
   modifier keeps the text unsent). Route: inline. Commit: 4e70df7
+- [ ] T11 S5-S6 (L13) — follow-ups R1-001, R3-001, R3-002, R3-003. Route: TBD (after merge).
+  Commit: —
 - [ ] T3 S1-S5 — live check on the user's niri session once `wlrctl` is installed: move,
   click on an allowed window, click refused on a blocked window (terminal), scroll,
   `jarvis-stop`. Route: inline with the user. Blocked: user runs `yay -S wlrctl` (sudo).
@@ -119,6 +121,14 @@ without screenshots, through `wlrctl` (wlr-virtual-pointer, implemented by niri 
   non-typing XF86 key) and, pre-existing, `x shift+Return` counting as sent although Shift+Enter
   is a new line in most chats. Lows left as is (extra or missing prompt only in edge editors):
   Tab inserting a tab in some editors, `super+v` clipboard history. Parent decision: T10 inline.
+- L13 (2026-12-03, evidence): T10 4e70df7 (RED then GREEN; `test_no_prompt_after_enter` moved
+  from `ctrl+KP_Enter` to a bare `KP_Enter` per L12). Suites: jarvis-input 295 OK, gentle-dot
+  125/125, jarvis-stop 26/26, install 331/331. RDD review of 05c1c85..abfe36d (risk, resilience,
+  reliability) approved and closed, lineage review-2aa914dbb16ca707. Advisory follow-ups, not
+  blocking: R1-001 a key op with typing then a bare Enter that fails mid-sequence marks nothing
+  (should mark); R3-001 the move-timing spy patches the shared `asyncio.sleep`; R3-002 no test
+  for failed type/key bookkeeping; R3-003 no test for a middle click with pending marks or a
+  failed middle click.
 - L8 (2026-12-03, user): on R1-001 chose "Confirmar el clic si hay texto escrito sin enviar
   (recomendado)" (S5). R1-002/R3-003 (focus-follows-mouse unchecked at runtime) stay
   documented per S2. R3-001/R3-002 taken by the parent as S6.
