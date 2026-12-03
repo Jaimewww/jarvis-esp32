@@ -37,7 +37,10 @@ export type HelperRequest =
 	| { op: "apps" }
 	| { op: "windows" }
 	| { op: "focus"; window_id: number }
-	| { op: "media"; action: MediaAction };
+	| { op: "media"; action: MediaAction }
+	| { op: "pointer"; action: "move"; dx: number; dy: number }
+	| { op: "pointer"; action: "click"; button: PointerButton }
+	| { op: "pointer"; action: "scroll"; direction: ScrollDirection; amount: number };
 
 /** T15: the closed media/volume set of jarvis-input's `media` op (C4: playerctl and wpctl). */
 export const MEDIA_ACTIONS = ["play_pause", "next", "previous", "volume_up", "volume_down", "mute", "unmute"] as const;
@@ -48,6 +51,44 @@ function mediaAction(params: Record<string, unknown>): MediaAction {
 	if (typeof v !== "string" || !(MEDIA_ACTIONS as readonly string[]).includes(v))
 		throw new Error(`action must be one of: ${MEDIA_ACTIONS.join(", ")}`);
 	return v as MediaAction;
+}
+
+/** T15 stage c (D20): jarvis-input's `pointer` op (wlrctl); the helper checks the same bounds. */
+export const POINTER_ACTIONS = ["move", "click", "scroll"] as const;
+export const POINTER_BUTTONS = ["left", "right", "middle"] as const;
+export const SCROLL_DIRECTIONS = ["up", "down"] as const;
+export type PointerButton = (typeof POINTER_BUTTONS)[number];
+export type ScrollDirection = (typeof SCROLL_DIRECTIONS)[number];
+export const MAX_POINTER_MOVE_PX = 4000;
+export const MAX_SCROLL_AMOUNT = 10;
+
+function oneOf<T extends string>(params: Record<string, unknown>, key: string, set: readonly T[], fallback?: T): T {
+	const v = params[key] === undefined ? fallback : params[key];
+	if (typeof v !== "string" || !(set as readonly string[]).includes(v)) throw new Error(`${key} must be one of: ${set.join(", ")}`);
+	return v as T;
+}
+
+function boundedInt(params: Record<string, unknown>, key: string, fallback: number, lo: number, hi: number): number {
+	const v = params[key] === undefined ? fallback : params[key];
+	if (typeof v !== "number" || !Number.isInteger(v) || v < lo || v > hi) throw new Error(`${key} must be an integer from ${lo} to ${hi}`);
+	return v;
+}
+
+function pointerRequest(params: Record<string, unknown>): HelperRequest {
+	const action = oneOf(params, "action", POINTER_ACTIONS);
+	if (action === "move") {
+		const dx = boundedInt(params, "dx", 0, -MAX_POINTER_MOVE_PX, MAX_POINTER_MOVE_PX);
+		const dy = boundedInt(params, "dy", 0, -MAX_POINTER_MOVE_PX, MAX_POINTER_MOVE_PX);
+		if (dx === 0 && dy === 0) throw new Error("move needs a non-zero dx or dy");
+		return { op: "pointer", action, dx, dy };
+	}
+	if (action === "click") return { op: "pointer", action, button: oneOf(params, "button", POINTER_BUTTONS, "left") };
+	return {
+		op: "pointer",
+		action,
+		direction: oneOf(params, "direction", SCROLL_DIRECTIONS),
+		amount: boundedInt(params, "amount", 3, 1, MAX_SCROLL_AMOUNT),
+	};
 }
 
 /** Most lines `formatApps` returns (plus one "… more" line), to keep the tool result small. */
@@ -96,6 +137,8 @@ export function buildRequest(tool: string, params: Record<string, unknown>): Hel
 			return { op: "focus", window_id: windowId(params) };
 		case "pc_media":
 			return { op: "media", action: mediaAction(params) };
+		case "pc_pointer":
+			return pointerRequest(params);
 		default:
 			throw new Error(`unknown pc-control tool: ${tool}`);
 	}
@@ -377,7 +420,7 @@ export function requestHelper(
 }
 
 export const TOOLS_HINT =
-	"Use the pc_write_in, pc_run, pc_list_apps, pc_open_app, pc_open_url, pc_list_windows, pc_focus_window, pc_type, pc_key and pc_screenshot tools.";
+	"Use the pc_write_in, pc_run, pc_list_apps, pc_open_app, pc_open_url, pc_list_windows, pc_focus_window, pc_type, pc_key, pc_pointer and pc_screenshot tools.";
 const INPUT_TOOLS = /(?:^|[^\w.-])(wtype|grim|ydotoold?|dotoolc?|wlrctl)(?![\w-])/;
 const NIRI_ACTION = /(?:^|[^\w.-])niri\s+msg\b[^;&|\n]*?\saction\b/;
 const SYSTEMD_RUN = /(?:^|[^\w.-])systemd-run(?![\w-])/;

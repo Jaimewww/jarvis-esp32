@@ -42,6 +42,15 @@ through the `pc_*` tools, which ask the separate `jarvis-input` helper to do it.
   this: keys go to the focused window, usually the user's terminal, and are refused.
 - If `pc_media` says there is no active player, tell the user to start the music first.
 
+## Cursor
+
+- Only on an explicit cursor order ("clic", "bajá", "mové a la derecha", "scroll arriba"),
+  call `pc_pointer`: `move` with `dx`/`dy` in pixels relative to the pointer (positive = right
+  / down; "un poco" ≈ 100, "bastante" ≈ 400), `click` (left unless the user says right or
+  middle), `scroll` `up`/`down` ("bajá" = scroll down). One call per order; no screenshot.
+- A click hits the window under the pointer; a blocked window (terminal, passwords, settings)
+  is refused. To type or press keys use the keyboard tools, never clicks.
+
 ## Keyboard and screenshots (PC control)
 
 - To list or focus windows, type, press keys or see the screen, use only `pc_write_in`,

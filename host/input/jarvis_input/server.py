@@ -40,6 +40,8 @@ WTYPE_TIMEOUT_S = 60.0
 GRIM_TIMEOUT_S = 15.0
 OPEN_WAIT_S = 5.0
 MEDIA_TIMEOUT_S = 3.0
+WLRCTL_TIMEOUT_S = 3.0
+POINTER_STEP_PAUSE_S = 0.015  # between move steps: 12 steps glide in well under a second (S1)
 FOCUS_CONFIRM_S, FOCUS_POLL_S = 0.5, 0.05
 RESTORE_DELAY_S = 0.1  # let the target app take the last keys before focus goes back (S16)
 # After focus moves to another window, Electron apps (VS Code) need a moment to give the
@@ -419,7 +421,7 @@ class Helper:
                 return await self._apps(req)
             if op == "media":
                 return await self._media(req)
-            if op in ("type", "key", "screenshot", "windows", "focus"):
+            if op in ("type", "key", "screenshot", "windows", "focus", "pointer"):
                 if not self._enabled():
                     log.info("%s denegado: sin permiso", op)
                     return _err(OFF)
@@ -432,6 +434,8 @@ class Helper:
                         return await self._windows()
                     if op == "focus":
                         return await self._focus_window(req)
+                    if op == "pointer":
+                        return await self._pointer(req)
                     return await self._screenshot(req)
             return _err(f"op desconocida en agent.sock: {op[:40]!r}")
         except Deny as e:
@@ -534,6 +538,36 @@ class Helper:
                 raise Deny("No hay ningún reproductor activo que acepte esa orden (playerctl "
                            f"terminó con código {code}).")
             raise Deny(f"No pude cambiar el volumen (wpctl terminó con código {code}).")
+        return {"ok": True}
+
+    async def _pointer(self, req: dict[str, Any]) -> dict[str, Any]:
+        """T15 stage c: move (animated in steps), click or scroll through wlrctl (S1-S3)."""
+        try:
+            argvs = checks.pointer_argvs(req)
+        except ValueError as e:
+            raise Deny(str(e)) from None
+        if shutil.which("wlrctl") is None:
+            raise Deny("Falta wlrctl en el sistema, así que no puedo usar el cursor. "
+                       "Pídele al usuario que lo instale.")
+        action = req["action"]
+        if action == "click":
+            # S2: with niri's focus-follows-mouse the window under the pointer is the focused one,
+            # so the keyboard's blocklist applies to it before every click.
+            window = await self._focus()
+            if window is None:
+                raise Deny("No hay ninguna ventana enfocada bajo el puntero; no se hace clic.")
+            reason = checks.blocked_reason(window, screenshot=False)
+            if reason:
+                raise Deny(f"{reason} No se hace clic.")
+        log.info("pointer %s %s", action, " ".join(argvs[0][3:]) if action != "move"
+                 else f"{req.get('dx', 0)} {req.get('dy', 0)} ({len(argvs)} pasos)")
+        for i, argv in enumerate(argvs):
+            if i:
+                await asyncio.sleep(POINTER_STEP_PAUSE_S)
+            self._still_enabled()  # revoked during the previous step
+            code, _ = await self._run(argv, timeout=WLRCTL_TIMEOUT_S, capture=False, track=True)
+            if code != 0:
+                raise Deny(f"wlrctl terminó con código {code}")
         return {"ok": True}
 
     async def _list_windows(self) -> list[checks.Window]:

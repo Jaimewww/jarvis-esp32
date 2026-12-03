@@ -1,11 +1,11 @@
 /**
- * Jarvis pc-control: open apps and URLs, keyboard and screenshots for the Gentle Dot agent (S13,
+ * Jarvis pc-control: open apps and URLs, keyboard, pointer and screenshots for the Gentle Dot agent (S13,
  * odd/tasks/s2-round2.md). Written for @earendil-works/pi-coding-agent 1.5.0.
  *
  * Every tool is a thin client of the jarvis-input helper over $XDG_RUNTIME_DIR/jarvis/agent.sock
  * (one JSON line each way). The helper is the boundary: it alone has display access, keeps the
  * /control permission in memory, checks the focused window, asks the user in the TUI before
- * irreversible actions (by the action, not by words: S10a) and runs wtype/grim/gtk-launch/xdg-open. This extension reads no permission
+ * irreversible actions (by the action, not by words: S10a) and runs wtype/wlrctl/grim/gtk-launch/xdg-open. This extension reads no permission
  * file, never calls niri, wtype or grim, and returns the helper's refusals as tool errors.
  *
  * The `tool_call` hook below is defense in depth only, NOT the boundary: it is a text match the
@@ -21,7 +21,12 @@ import { StringEnum, Type } from "@earendil-works/pi-ai";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import {
 	HELPER_TIMEOUT_MS,
+	MAX_POINTER_MOVE_PX,
+	MAX_SCROLL_AMOUNT,
 	MEDIA_ACTIONS,
+	POINTER_ACTIONS,
+	POINTER_BUTTONS,
+	SCROLL_DIRECTIONS,
 	agentSocketPath,
 	bashBlockReason,
 	buildRequest,
@@ -237,6 +242,33 @@ export default function pcControl(pi: ExtensionAPI) {
 		async execute(_id, params, signal) {
 			const res = await call("pc_media", params, signal);
 			return { content: [text(`Done: ${params.action}.${helperNote(res)}`)], details: res };
+		},
+	});
+
+	pi.registerTool({
+		name: "pc_pointer",
+		label: "Cursor",
+		description:
+			'Moves, clicks or scrolls the mouse pointer, only on explicit cursor orders from the user ("clic", "bajá", "mové a la derecha"). move: dx/dy in pixels relative to where the pointer is (positive = right/down), it glides there. click: left (default), right or middle; it hits the window under the pointer, and blocked windows (terminals, password managers, settings, security prompts) are refused. scroll: up or down, amount in wheel steps (default 3). There is no screenshot or pointer position: for typing or shortcuts prefer pc_type/pc_key/pc_write_in/pc_run. Needs the user\'s /control on permission.',
+		promptSnippet: "pc_pointer: move, click or scroll the mouse on explicit cursor orders",
+		parameters: Type.Object({
+			action: StringEnum(POINTER_ACTIONS, { description: "move, click or scroll." }),
+			dx: Type.Optional(
+				Type.Integer({ minimum: -MAX_POINTER_MOVE_PX, maximum: MAX_POINTER_MOVE_PX, description: "move: pixels to the right (negative = left)." }),
+			),
+			dy: Type.Optional(
+				Type.Integer({ minimum: -MAX_POINTER_MOVE_PX, maximum: MAX_POINTER_MOVE_PX, description: "move: pixels down (negative = up)." }),
+			),
+			button: Type.Optional(StringEnum(POINTER_BUTTONS, { description: "click: mouse button, default left." })),
+			direction: Type.Optional(StringEnum(SCROLL_DIRECTIONS, { description: "scroll: up or down." })),
+			amount: Type.Optional(
+				Type.Integer({ minimum: 1, maximum: MAX_SCROLL_AMOUNT, description: "scroll: wheel steps, default 3." }),
+			),
+		}),
+		executionMode: "sequential",
+		async execute(_id, params, signal) {
+			const res = await call("pc_pointer", params, signal);
+			return { content: [text(`Done: pointer ${params.action}.${helperNote(res)}`)], details: res };
 		},
 	});
 

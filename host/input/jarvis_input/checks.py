@@ -725,6 +725,59 @@ def media_argv(action: object) -> list[str]:
     return list(_MEDIA_ARGV[action])
 
 
+# --- pointer (T15, D20 stage c) -----------------------------------------------------------
+
+# wlrctl 0.2.2: `pointer move <dx> <dy>` (relative pixels, positive right/down),
+# `pointer click [left|right|middle]`, `pointer scroll <dy> <dx>` (dy first, positive down).
+POINTER_ACTIONS = ("move", "click", "scroll")
+POINTER_BUTTONS = ("left", "right", "middle")
+SCROLL_DIRECTIONS = ("up", "down")
+MAX_POINTER_MOVE_PX = 4000
+POINTER_MOVE_STEPS = 12  # S1: a move glides in short relative steps instead of jumping
+MAX_SCROLL_AMOUNT = 10
+DEFAULT_SCROLL_AMOUNT = 3
+POINTER_SCROLL_UNIT = 15  # one wheel notch
+_POINTER_FIELDS = {"move": {"dx", "dy"}, "click": {"button"}, "scroll": {"direction", "amount"}}
+
+
+def _bounded_int(req: Mapping[str, object], key: str, default: int, lo: int, hi: int) -> int:
+    value = req.get(key, default)
+    if isinstance(value, bool) or not isinstance(value, int) or not lo <= value <= hi:
+        raise ValueError(f"{key} debe ser un entero entre {lo} y {hi}")
+    return value
+
+
+def pointer_argvs(req: Mapping[str, object]) -> list[list[str]]:
+    """A pointer request -> its fixed wlrctl argvs (a move: one per step). ValueError otherwise."""
+    action = req.get("action") if isinstance(req, Mapping) else None
+    if not isinstance(action, str) or action not in _POINTER_FIELDS:
+        raise ValueError("action debe ser una de: " + ", ".join(POINTER_ACTIONS))
+    extra = set(req) - _POINTER_FIELDS[action] - {"op", "action"}
+    if extra:
+        raise ValueError(f"{action} no acepta: " + ", ".join(sorted(str(k)[:20] for k in extra)[:5]))
+    if action == "move":
+        dx = _bounded_int(req, "dx", 0, -MAX_POINTER_MOVE_PX, MAX_POINTER_MOVE_PX)
+        dy = _bounded_int(req, "dy", 0, -MAX_POINTER_MOVE_PX, MAX_POINTER_MOVE_PX)
+        n = min(POINTER_MOVE_STEPS, max(abs(dx), abs(dy)))
+        if n == 0:
+            raise ValueError("move necesita dx o dy distinto de 0")
+        # Floor-divided cumulative positions: the steps add up exactly to (dx, dy), and the
+        # longer axis moves at least one pixel on every step.
+        return [["wlrctl", "pointer", "move", str(dx * (i + 1) // n - dx * i // n),
+                 str(dy * (i + 1) // n - dy * i // n)] for i in range(n)]
+    if action == "click":
+        button = req.get("button", "left")
+        if not isinstance(button, str) or button not in POINTER_BUTTONS:
+            raise ValueError("button debe ser uno de: " + ", ".join(POINTER_BUTTONS))
+        return [["wlrctl", "pointer", "click", button]]
+    direction = req.get("direction")
+    if not isinstance(direction, str) or direction not in SCROLL_DIRECTIONS:
+        raise ValueError("direction debe ser una de: " + ", ".join(SCROLL_DIRECTIONS))
+    amount = _bounded_int(req, "amount", DEFAULT_SCROLL_AMOUNT, 1, MAX_SCROLL_AMOUNT)
+    dy = amount * POINTER_SCROLL_UNIT * (1 if direction == "down" else -1)
+    return [["wlrctl", "pointer", "scroll", str(dy), "0"]]
+
+
 # --- rate limit ----------------------------------------------------------------------------
 
 

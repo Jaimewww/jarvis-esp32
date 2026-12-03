@@ -650,7 +650,7 @@ y por tiempo limitado**. El control está apagado por defecto.
 
 **Arquitectura: el ayudante `jarvis-input`.** Un servicio de usuario aparte
 (`jarvis-input.service`, en `graphical-session.target`) es el **único** proceso con acceso a
-la pantalla: solo él corre `wtype`, `grim`, `niri msg`, `gtk-launch` y `xdg-open`, y guarda
+la pantalla: solo él corre `wtype`, `wlrctl`, `grim`, `niri msg`, `gtk-launch` y `xdg-open`, y guarda
 el permiso **en memoria** (reiniciarlo = permiso revocado). El daemon de Gentle Dot corre
 aislado, sin Wayland ni acceso a `jarvis-control/`: el agente le pide al ayudante que abra
 apps o teclee por `$XDG_RUNTIME_DIR/jarvis/agent.sock`, y el ayudante aplica la lista de
@@ -661,6 +661,28 @@ bloqueo y las confirmaciones según la acción (D23). Lo instala
 Música y volumen (`pc_media`: pausa, siguiente, anterior, subir, bajar y silenciar) no
 necesitan `/control on` ni una ventana enfocada: son acciones del catálogo (D8) y el ayudante
 corre `playerctl` y `wpctl` sin teclas. Requieren esos dos programas instalados.
+
+Cursor (`pc_pointer`, etapa c de D20): mover el puntero (`dx`/`dy` en píxeles relativos, hasta
+4000, animado en pasos cortos de `wlrctl pointer move`, bastante menos de un segundo en total),
+hacer clic (`left`, `right` o `middle`) y desplazar (`up`/`down`, 1 a 10 pasos de rueda). Es
+para órdenes explícitas ("clic", "bajá", "mové a la derecha"), sin capturas. Necesita
+`/control on`, va con el mismo candado y el mismo límite de acciones que el teclado, y antes
+de cada clic el ayudante aplica la lista de bloqueo del teclado a la ventana enfocada (una
+terminal, un gestor de contraseñas o los ajustes = clic negado). Requisitos:
+
+* `wlrctl` instalado (está en AUR, no en los repos oficiales: `yay -S wlrctl` o
+  `paru -S wlrctl`). Sin él, el ayudante contesta "Falta wlrctl … Pídele al usuario que lo
+  instale". Nada lo instala solo, igual que `wtype`.
+* `focus-follows-mouse` en el bloque `input` de la configuración de niri. Así la ventana bajo
+  el puntero es la enfocada, y la lista de bloqueo se aplica a la ventana que recibe el clic
+  (niri no informa la posición del puntero). Sin `max-scroll-amount`, para que también tomen
+  el foco las ventanas visibles solo en parte:
+
+  ```kdl
+  input {
+      focus-follows-mouse
+  }
+  ```
 
 La TUI habla con el ayudante por `$XDG_RUNTIME_DIR/jarvis-control/control.sock` (JSON por
 líneas; solo la TUI y `jarvis-stop`). Ya no escribe ningún archivo de permiso.

@@ -88,7 +88,8 @@ class Base(unittest.IsolatedAsyncioTestCase):
         bindir = root / "bin"
         bindir.mkdir()
         self.bindir = bindir
-        for name in ["wtype", "grim", "niri", "gtk-launch", "xdg-open", "xdg-mime", "playerctl", "wpctl"]:
+        for name in ["wtype", "grim", "niri", "gtk-launch", "xdg-open", "xdg-mime", "playerctl", "wpctl",
+                     "wlrctl"]:
             p = bindir / name
             p.write_text(FAKE)
             p.chmod(0o755)
@@ -1558,6 +1559,111 @@ class MediaTest(Base):
 
     async def test_control_socket_does_not_know_it(self) -> None:
         res = await self.control({"op": "media", "action": "next"})
+        self.assertIn("op desconocida", res["error"])
+
+
+class PointerTest(Base):
+    """T15 stage c: the pointer through wlrctl (fake on PATH; the real pointer never moves)."""
+
+    async def asyncSetUp(self) -> None:
+        await super().asyncSetUp()
+        await self.grant()
+
+    def wlrctl(self) -> list[list[str]]:
+        return [c["argv"] for c in self.calls("wlrctl")]
+
+    async def test_move_glides_in_short_steps_well_under_a_second(self) -> None:
+        start = time.monotonic()
+        res = await self.agent({"op": "pointer", "action": "move", "dx": 300, "dy": -120})
+        elapsed = time.monotonic() - start
+        self.assertEqual(res, {"ok": True})
+        argvs = self.wlrctl()
+        self.assertGreater(len(argvs), 1)
+        self.assertTrue(all(a[:2] == ["pointer", "move"] and len(a) == 4 for a in argvs), argvs)
+        self.assertEqual((sum(int(a[2]) for a in argvs), sum(int(a[3]) for a in argvs)), (300, -120))
+        self.assertLess(elapsed, 1.0)
+        self.assertEqual(self.calls("niri"), [])  # a move reads no window
+
+    async def test_click_checks_the_focused_window_then_clicks(self) -> None:
+        for req, button in [({}, "left"), ({"button": "left"}, "left"), ({"button": "right"}, "right"),
+                            ({"button": "middle"}, "middle")]:
+            self.assertEqual(await self.agent({"op": "pointer", "action": "click", **req}), {"ok": True})
+            self.assertEqual(self.wlrctl()[-1], ["pointer", "click", button])
+        self.assertEqual([c["name"] for c in self.calls()], ["niri", "wlrctl"] * 4)
+        self.assertEqual(self.calls("niri")[0]["argv"], ["msg", "-j", "focused-window"])
+
+    async def test_scroll(self) -> None:
+        self.focus({"exit": 1})  # scrolling reads no window
+        self.assertEqual(await self.agent({"op": "pointer", "action": "scroll", "direction": "down"}), {"ok": True})
+        self.assertEqual(await self.agent({"op": "pointer", "action": "scroll", "direction": "up", "amount": 2}),
+                         {"ok": True})
+        self.assertEqual(self.wlrctl(), [["pointer", "scroll", "45", "0"], ["pointer", "scroll", "-30", "0"]])
+
+    async def test_off_without_grant_runs_nothing(self) -> None:
+        await self.control({"op": "revoke"})
+        for req in [{"action": "move", "dx": 10}, {"action": "click"}, {"action": "scroll", "direction": "up"}]:
+            res = await self.agent({"op": "pointer", **req})
+            self.assertEqual(res, {"ok": False, "error": server.OFF}, req)
+        self.assertEqual(self.calls(), [])
+
+    async def test_blocked_click_is_refused(self) -> None:
+        for w in [{"id": 1, "app_id": "org.keepassxc.KeePassXC", "title": "db"},
+                  {"id": 3, "app_id": "foot", "title": "jarvis"},
+                  {"id": 4, "app_id": "x", "title": "Authentication Required"}]:
+            self.focus(w)
+            res = await self.agent({"op": "pointer", "action": "click"})
+            self.assertFalse(res["ok"], w)
+            self.assertIn("bloqueo", res["error"])
+            self.assertIn("clic", res["error"])
+        for answer in [{"stdout": "null"}, {"exit": 1}]:  # no focused window, or unreadable
+            self.focus(answer)
+            self.assertFalse((await self.agent({"op": "pointer", "action": "click"}))["ok"], answer)
+        self.assertEqual(self.calls("wlrctl"), [])
+
+    async def test_rejects_invalid_requests(self) -> None:
+        for req in [{"op": "pointer"}, {"op": "pointer", "action": "drag"}, {"op": "pointer", "action": "move"},
+                    {"op": "pointer", "action": "move", "dx": 99999},
+                    {"op": "pointer", "action": "move", "dx": "10"},
+                    {"op": "pointer", "action": "click", "button": "back"},
+                    {"op": "pointer", "action": "scroll", "direction": "down", "amount": 50},
+                    {"op": "pointer", "action": "scroll", "direction": "sideways"}]:
+            res = await self.agent(req)
+            self.assertFalse(res["ok"], req)
+        self.assertEqual(self.calls(), [])
+
+    async def test_missing_wlrctl_is_named(self) -> None:
+        (self.bindir / "wlrctl").unlink()
+        with mock.patch.dict(os.environ, {"PATH": str(self.bindir)}):
+            res = await self.agent({"op": "pointer", "action": "move", "dx": 10})
+        self.assertFalse(res["ok"])
+        self.assertIn("Falta wlrctl", res["error"])
+        self.assertIn("instale", res["error"])
+        self.assertEqual(self.calls(), [])
+
+    async def test_wlrctl_failure(self) -> None:
+        (self.fake / "wlrctl_exit").write_text("1")
+        res = await self.agent({"op": "pointer", "action": "click"})
+        self.assertFalse(res["ok"])
+        self.assertIn("wlrctl", res["error"])
+
+    async def test_rate_limit(self) -> None:
+        r, w = await self.connect(self.agent_path)
+        results = [await self.ask_on(r, w, {"op": "pointer", "action": "scroll", "direction": "down"})
+                   for _ in range(11)]
+        self.assertTrue(all(x["ok"] for x in results[:10]))
+        self.assertIn("10 acciones por segundo", results[-1]["error"])
+        self.assertEqual(len(self.calls("wlrctl")), 10)
+
+    async def test_keyboard_unchanged_after_a_click(self) -> None:
+        self.assertTrue((await self.agent({"op": "pointer", "action": "click"}))["ok"])
+        res = await self.agent({"op": "key", "keys": "ctrl+l", "intent": "barra"})
+        self.assertEqual(res, {"ok": True})
+        [c] = self.calls("wtype")
+        self.assertEqual(c["argv"], slots.key_argv(["-M", "ctrl", "-k", "l", "-m", "ctrl"])[1:])
+        self.assertEqual(len(self.calls("wlrctl")), 1)
+
+    async def test_control_socket_does_not_know_it(self) -> None:
+        res = await self.control({"op": "pointer", "action": "click"})
         self.assertIn("op desconocida", res["error"])
 
 

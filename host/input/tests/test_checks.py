@@ -475,6 +475,67 @@ class MediaArgvTest(unittest.TestCase):
             self.assertLess(len(str(ctx.exception)), 300)
 
 
+class PointerArgvTest(unittest.TestCase):
+    """T15 stage c (S1): a pointer request maps to fixed wlrctl argvs; nothing else is accepted."""
+
+    def moves(self, dx: int, dy: int) -> list[tuple[int, int]]:
+        argvs = checks.pointer_argvs({"action": "move", "dx": dx, "dy": dy})
+        for argv in argvs:
+            self.assertEqual(argv[:3], ["wlrctl", "pointer", "move"])
+            self.assertEqual(len(argv), 5)
+        return [(int(a[3]), int(a[4])) for a in argvs]
+
+    def test_move_animates_in_steps_that_sum_to_the_displacement(self) -> None:
+        for dx, dy in [(300, -120), (-4000, 4000), (7, 0), (0, -1), (1, 1), (-13, 5), (25, 24)]:
+            steps = self.moves(dx, dy)
+            self.assertEqual((sum(s[0] for s in steps), sum(s[1] for s in steps)), (dx, dy), (dx, dy))
+            self.assertEqual(len(steps), min(checks.POINTER_MOVE_STEPS, max(abs(dx), abs(dy))))
+            self.assertTrue(all(s != (0, 0) for s in steps), steps)
+
+    def test_long_move_glides_in_even_steps(self) -> None:
+        steps = self.moves(240, 0)
+        self.assertEqual(len(steps), checks.POINTER_MOVE_STEPS)
+        self.assertEqual({s[0] for s in steps}, {240 // checks.POINTER_MOVE_STEPS})
+
+    def test_move_defaults_missing_axis_to_zero(self) -> None:
+        self.assertEqual(checks.pointer_argvs({"action": "move", "dx": 2}),
+                         [["wlrctl", "pointer", "move", "1", "0"]] * 2)
+
+    def test_click(self) -> None:
+        self.assertEqual(checks.pointer_argvs({"action": "click"}), [["wlrctl", "pointer", "click", "left"]])
+        for button in ["left", "right", "middle"]:
+            self.assertEqual(checks.pointer_argvs({"action": "click", "button": button}),
+                             [["wlrctl", "pointer", "click", button]])
+
+    def test_scroll_dy_first(self) -> None:
+        unit = checks.POINTER_SCROLL_UNIT
+        self.assertEqual(checks.pointer_argvs({"action": "scroll", "direction": "down"}),
+                         [["wlrctl", "pointer", "scroll", str(3 * unit), "0"]])
+        self.assertEqual(checks.pointer_argvs({"action": "scroll", "direction": "up", "amount": 1}),
+                         [["wlrctl", "pointer", "scroll", str(-unit), "0"]])
+        self.assertEqual(checks.pointer_argvs({"action": "scroll", "direction": "down", "amount": 10}),
+                         [["wlrctl", "pointer", "scroll", str(10 * unit), "0"]])
+
+    def test_rejects_anything_else(self) -> None:
+        bad: list[object] = [
+            None, [], "move", {}, {"action": "drag"}, {"action": 3}, {"action": "MOVE", "dx": 1},
+            {"action": "move"}, {"action": "move", "dx": 0, "dy": 0}, {"action": "move", "dx": 1.5},
+            {"action": "move", "dx": True}, {"action": "move", "dx": "10"}, {"action": "move", "dx": 4001},
+            {"action": "move", "dy": -4001}, {"action": "move", "dx": float("nan")},
+            {"action": "move", "dx": 1, "button": "left"}, {"action": "click", "button": "Left"},
+            {"action": "click", "button": "left --evil"}, {"action": "click", "button": 1},
+            {"action": "click", "dx": 1}, {"action": "scroll"}, {"action": "scroll", "direction": "left"},
+            {"action": "scroll", "direction": "down", "amount": 0},
+            {"action": "scroll", "direction": "down", "amount": 11},
+            {"action": "scroll", "direction": "down", "amount": 2.0},
+            {"action": "scroll", "direction": "down", "button": "left"},
+        ]
+        for req in bad:
+            with self.assertRaises(ValueError, msg=repr(req)) as ctx:
+                checks.pointer_argvs(req)  # type: ignore[arg-type]
+            self.assertLess(len(str(ctx.exception)), 300)
+
+
 class LogPreviewTest(unittest.TestCase):
     def test_preview_never_full(self) -> None:
         secret = "mi clave secreta larguísima"
