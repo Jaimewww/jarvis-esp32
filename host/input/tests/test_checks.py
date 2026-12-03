@@ -568,6 +568,17 @@ class KeysLeaveUnsentTest(unittest.TestCase):
         for keys in ["Return", "x Return", "at Return Tab", "ctrl+v KP_Enter"]:
             self.assertIs(self.unsent(keys), False, keys)
 
+    def test_failed_sequence_marks_if_any_press_types(self) -> None:
+        # R1-001: a failed run may have stopped after any press, so a typing press counts even
+        # if an Enter follows it; with nothing typed the Enter may not have run (no change).
+        def failed(keys: str) -> bool | None:
+            return checks.keys_leave_unsent(checks.parse_keys(keys), failed=True)
+
+        for keys in ["x Return", "ctrl+v KP_Enter", "Return x", "x shift+Return", "at Return Tab"]:
+            self.assertIs(failed(keys), True, keys)
+        for keys in ["Return", "KP_Enter", "Left Return", "ctrl+l"]:
+            self.assertIsNone(failed(keys), keys)
+
 
 class LogPreviewTest(unittest.TestCase):
     def test_preview_never_full(self) -> None:

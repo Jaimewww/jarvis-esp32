@@ -670,21 +670,23 @@ def _types(mods: frozenset[str], key: str) -> bool:
     return not (key in _NON_TYPING_KEYS or _FUNCTION_KEY.fullmatch(key) or key.startswith("xf86"))
 
 
-def keys_leave_unsent(args: list[str]) -> bool | None:
+def keys_leave_unsent(args: list[str], failed: bool = False) -> bool | None:
     """S5: whether a key op that ran leaves typed text unsent in its window (True), sends it
     (False: an Enter with nothing typed or pasted after it), or does not change it (None: only
     moves, deletes, commands or other non-typing keys). By exclusion (L11): every key types unless
     it is in `_NON_TYPING_KEYS`, a function or XF86 key, or pressed with ctrl/alt/logo (pastes,
     XF86Paste included, count as typing). An Enter with any modifier keeps it unsent (L12).
-    `args` is parse_keys output."""
+    `failed`: wtype ran but failed, so it may have stopped after any press: True if any press
+    types, else None (an Enter may not have run) (R1-001). `args` is parse_keys output."""
     state: bool | None = None
+    typed = False
     for mods, key in key_combos(args):
         if key in _RETURN_KEYS and not mods:
             state = False  # only a bare Enter sends (L12): shift+Return is a new line in chats
-        elif key in _RETURN_KEYS:
-            state = True
-        elif _types(mods, key):
-            state = True
+        elif key in _RETURN_KEYS or _types(mods, key):
+            state = typed = True
+    if failed:
+        return True if typed else None
     return state
 
 
