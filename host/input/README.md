@@ -190,13 +190,14 @@ everything else as `-k`: key names, or `0x…` keysyms for text, so argv has no 
   No confirmation (D23), except S5 of `odd/tasks/pc-cursor.md`: after a `type` into a window,
   or a `key` that types characters or pastes (`ctrl+v`, `ctrl+shift+v`, `shift+Insert`), with
   no Enter after it in that window (a `key` whose last Enter has nothing typed or pasted after
-  it, or a text ending in a newline), the next click on that window asks first with the D23
-  prompt and timeout (a click could send the typed text) and, once allowed, re-reads the focus
-  and clicks only if it is the same window and not blocklisted. A cut or failed text counts as
-  pending too; keys that only move, select or delete change nothing. Only a confirmed click
-  clears it (a refused one changes nothing, so the next click asks again); revoke and expiry
-  clear every window, and an action cut by a revoke marks nothing. The helper has no notion of the agent's turn, so the
-  pending text lasts the grant. Other clicks never ask. `wlrctl` not on `PATH` = "Falta wlrctl … Pídele al usuario que lo
+  it, or a text ending in a newline), every click, on any window (L10), asks first with the
+  D23 prompt and timeout (a click could send the typed text), naming the windows with unsent
+  text, and, once allowed, re-reads the focus and clicks only if it is the same window and not
+  blocklisted. A cut or failed text counts as pending too; keys that only move, select or
+  delete change nothing; an Enter clears its own window. A confirmed click clears every window
+  (a refused one changes nothing, so the next click asks again); revoke and expiry clear every
+  window, and an action cut by a revoke marks nothing. The helper has no notion of the agent's
+  turn, so the pending text lasts the grant. With no unsent text, clicks never ask. `wlrctl` not on `PATH` = "Falta wlrctl … Pídele al usuario que lo
   instale". Timeout 3 s per run.
 
 ### `$XDG_RUNTIME_DIR/jarvis-control/control.sock` (TUI and `jarvis-stop` only)

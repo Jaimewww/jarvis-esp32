@@ -173,7 +173,8 @@ class Helper:
         self._limiter = checks.RateLimiter(RATE_MAX, RATE_WINDOW_S)
         self._tails = checks.KeyTails()  # L17 (a): clear-all split across calls
         # S5: windows with text Jarvis typed and sent no Enter after, for as long as the grant lasts
-        self._unsent: set[int] = set()
+        # (window id -> "app_id («title»)" as it was typed, for the prompt)
+        self._unsent: dict[int, str] = {}
         self._expires_mono: float | None = None
         self._expires_at: str | None = None
         self._timer: asyncio.TimerHandle | None = None
@@ -562,7 +563,7 @@ class Helper:
             reason = checks.blocked_reason(window, screenshot=False)
             if reason:
                 raise Deny(f"{reason} No se hace clic.")
-            if window.id in self._unsent:
+            if self._unsent:  # L10: any click, whatever window has focus
                 await self._confirm_unsent_click(window)
         log.info("pointer %s %s", action, " ".join(argvs[0][3:]) if action != "move"
                  else f"{req.get('dx', 0)} {req.get('dy', 0)} ({len(argvs)} pasos)")
@@ -576,10 +577,13 @@ class Helper:
         return {"ok": True}
 
     async def _confirm_unsent_click(self, window: checks.FocusedWindow) -> None:
-        """S5 (D23): a click could send the text typed there without Enter; ask first. Only a
-        confirmed click that is about to run clears the mark: a refused one changes nothing."""
+        """S5 (D23, L10): while any window has text typed without Enter, a click could send it;
+        ask first. Only a confirmed click that is about to run clears the marks (all of them): a
+        refused one changes nothing."""
+        labels = list(self._unsent.values())
+        where = "; ".join(labels[:3]) + (f" y {len(labels) - 3} más" if len(labels) > 3 else "")
         message = (f"hacer clic en {window.app_id or '?'} («{window.title[:80]}»). Jarvis escribió "
-                   "texto en esta ventana y no mandó Enter (texto sin enviar): un clic podría enviarlo.")
+                   f"texto y no mandó Enter en {where} (texto sin enviar): un clic podría enviarlo.")
         if not await self._confirm("¿Permitir que Jarvis haga clic?", message):
             raise Deny("El usuario no confirmó la acción (denegada, sin respuesta o sin TUI conectada).")
         self._still_enabled()
@@ -589,7 +593,7 @@ class Helper:
         reason = checks.blocked_reason(again, screenshot=False)  # its title may have changed
         if reason:
             raise Deny(f"{reason} No se hace clic.")
-        self._unsent.discard(window.id)
+        self._unsent.clear()
 
     async def _list_windows(self) -> list[checks.Window]:
         unreadable = "No pude leer la lista de ventanas (niri)."
@@ -807,9 +811,9 @@ class Helper:
                     if unsent is False and not done:
                         unsent = None  # the Enter may not have been pressed
                 if unsent:
-                    self._unsent.add(window.id)
+                    self._unsent[window.id] = f"{window.app_id or '?'} («{window.title[:60]}»)"
                 elif unsent is False:
-                    self._unsent.discard(window.id)
+                    self._unsent.pop(window.id, None)
             if target is not None:
                 await self._restore_focus(prev_id, target.id)
         return {"ok": True} if target is None else {"ok": True, "window_id": target.id}

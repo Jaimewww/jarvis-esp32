@@ -1768,13 +1768,49 @@ class UnsentClickTest(Base):
         res, _ = await self._click_asks(allow=False)
         self.assertFalse(res["ok"])
 
-    async def test_click_on_another_window_does_not_prompt(self) -> None:
+    async def test_click_on_another_window_asks_and_names_it(self) -> None:
+        # L10: while any window has unsent text, every click asks, whatever window has focus.
         self.assertEqual(await self.agent({"op": "type", "text": "hola"}), {"ok": True})
         self.focus(SEARCH)
-        self.assertEqual(await self._click_no_prompt(), {"ok": True})
+        res, ev = await self._click_asks(allow=False)
+        self.assertFalse(res["ok"])
+        self.assertIn("brave-browser", ev["message"])  # where the click goes
+        self.assertIn("org.gnome.TextEditor", ev["message"])  # where the text waits
+        self.assertIn("Notas", ev["message"])
+        self.assertEqual(self.clicks(), 0)
         self.focus(EDITOR)  # still pending on the window it was typed into
         res, _ = await self._click_asks(allow=False)
         self.assertFalse(res["ok"])
+
+    async def _two_marks(self) -> None:
+        self.assertEqual(await self.agent({"op": "type", "text": "hola"}), {"ok": True})
+        self.focus(BRAVE)
+        self.assertEqual(await self.agent({"op": "type", "text": "chau"}), {"ok": True})
+        self.focus(SEARCH)
+
+    async def test_confirmed_click_clears_all_marks(self) -> None:
+        await self._two_marks()
+        res, ev = await self._click_asks(allow=True)
+        self.assertEqual(res, {"ok": True})
+        self.assertIn("Notas", ev["message"])
+        self.assertIn("Gmail", ev["message"])
+        self.assertEqual(self.clicks(), 1)
+        for window in [EDITOR, BRAVE, SEARCH]:
+            self.focus(window)
+            self.assertEqual(await self._click_no_prompt(), {"ok": True}, window)
+        self.assertEqual(self.clicks(), 4)
+
+    async def test_refused_click_keeps_all_marks(self) -> None:
+        await self._two_marks()
+        res, _ = await self._click_asks(allow=False)
+        self.assertFalse(res["ok"])
+        for window in [EDITOR, BRAVE]:
+            self.focus(window)
+            res, ev = await self._click_asks(allow=False)
+            self.assertFalse(res["ok"], window)
+            self.assertIn("Notas", ev["message"])
+            self.assertIn("Gmail", ev["message"])
+        self.assertEqual(self.clicks(), 0)
 
     async def test_revoke_clears_it(self) -> None:
         self.assertEqual(await self.agent({"op": "type", "text": "hola"}), {"ok": True})

@@ -50,9 +50,9 @@ through the `pc_*` tools, which ask the separate `jarvis-input` helper to do it.
   middle), `scroll` `up`/`down` ("bajá" = scroll down). One call per order; no screenshot.
 - A click hits the window under the pointer; a blocked window (terminal, passwords, settings)
   is refused. To type or press keys use the keyboard tools, never clicks.
-- After typing in a window without pressing Enter, a click on that window asks the user first
-  (it could send the text); if they refuse, the click is not made and the next click there asks
-  again.
+- After typing in any window without pressing Enter, every click (on any window) asks the user
+  first (it could send the text); if they refuse, the click is not made and the next click
+  asks again. A confirmed click, or Enter in that window, ends it.
 
 ## Keyboard and screenshots (PC control)
 

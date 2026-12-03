@@ -668,9 +668,10 @@ hacer clic (`left`, `right` o `middle`) y desplazar (`up`/`down`, 1 a 10 pasos d
 para órdenes explícitas ("clic", "bajá", "mové a la derecha"), sin capturas. Necesita
 `/control on`, va con el mismo candado y el mismo límite de acciones que el teclado, y antes
 de cada clic el ayudante aplica la lista de bloqueo del teclado a la ventana enfocada (una
-terminal, un gestor de contraseñas o los ajustes = clic negado). Si el agente escribió en esa
-ventana y no mandó Enter, el clic pide confirmación en la TUI (podría enviar el texto); el
-resto de los clics no preguntan. Requisitos:
+terminal, un gestor de contraseñas o los ajustes = clic negado). Mientras alguna ventana tenga
+texto que el agente escribió sin mandar Enter, todo clic, en cualquier ventana, pide
+confirmación en la TUI (podría enviar el texto); sin texto pendiente los clics no preguntan.
+Requisitos:
 
 * `wlrctl` instalado (está en AUR, no en los repos oficiales: `yay -S wlrctl` o
   `paru -S wlrctl`). Sin él, el ayudante contesta "Falta wlrctl … Pídele al usuario que lo

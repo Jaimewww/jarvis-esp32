@@ -423,7 +423,7 @@ acción» de D22.
 | Borrado repartido en dos llamadas a la misma ventana (`ctrl+a` y luego `Delete` o escribir encima; `g g` y luego `d shift+g`), dentro de 60 s, aunque haya acciones en otras ventanas en el medio (T16) | Sí |
 | Pegar (`ctrl+v`, `shift+Insert`), Enter o `Tab` (o un salto de línea o tabulador en el texto) sobre un `ctrl+a` pendiente (T16) | Sí |
 | Mover el cursor, hacer clic o desplazar (etapa c de D20) | No; el clic sobre una ventana de la lista de bloqueo se niega sin preguntar |
-| Clic en una ventana donde Jarvis escribió texto (con `type`, o con teclas que escriben o pegan) y después no mandó Enter en esa ventana (S5 de `odd/tasks/pc-cursor.md`) | Sí; lo despejan un clic confirmado, un Enter en esa ventana o el fin del permiso; un clic negado no lo cambia (el ayudante no sabe de turnos: dura lo que dura el permiso) |
+| Cualquier clic, en cualquier ventana, mientras alguna ventana tenga texto que Jarvis escribió (con `type`, o con teclas que escriben o pegan) sin mandar Enter después en esa ventana (S5 y L10 de `odd/tasks/pc-cursor.md`) | Sí; el aviso nombra las ventanas con texto sin enviar. Un clic confirmado despeja todas; un Enter despeja su ventana; el fin del permiso, todas; un clic negado no cambia nada (el ayudante no sabe de turnos: dura lo que dura el permiso) |
 
 El ayudante recuerda en memoria la cola de la última acción en cada ventana (L17 (a); T16:
 hasta 8 ventanas, se olvida la usada hace más tiempo, 60 s cada una); una acción negada no la
