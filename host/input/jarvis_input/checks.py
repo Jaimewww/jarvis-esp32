@@ -644,17 +644,43 @@ def next_tail(tail: KeyTail, *, keys: list[str] | None = None, text: str | None 
     return KeyTail(after.recent, after.select_all or tail.select_all, after.corner or tail.corner)
 
 
+# S5 (L11): keys that type nothing (lowercase keysyms). Any other key without ctrl/alt/logo types.
+_NON_TYPING_KEYS = {
+    "left", "right", "up", "down", "home", "end", "begin", "page_up", "page_down", "prior", "next",
+    "kp_left", "kp_right", "kp_up", "kp_down", "kp_home", "kp_end", "kp_begin", "kp_page_up",
+    "kp_page_down", "kp_prior", "kp_next", "insert", "kp_insert", "backspace", "delete", "kp_delete",
+    "escape", "tab", "iso_left_tab", "kp_tab", "menu", "print", "pause", "break", "sys_req",
+    "scroll_lock", "num_lock", "caps_lock", "shift_lock",
+    # modifier-only keysyms
+    "shift_l", "shift_r", "control_l", "control_r", "alt_l", "alt_r", "meta_l", "meta_r",
+    "super_l", "super_r", "hyper_l", "hyper_r", "iso_level3_shift", "iso_level5_shift",
+    "mode_switch", "iso_next_group",
+}
+_FUNCTION_KEY = re.compile(r"f([1-9]|[12][0-9]|3[0-5])")
+_KEY_COMMAND_MODS = frozenset({"ctrl", "alt", "logo"})  # altgr types (third-level characters)
+
+
+def _types(mods: frozenset[str], key: str) -> bool:
+    """Whether a press (lowercase key) types a character or pastes."""
+    if ("ctrl" in mods and key == "v") or (mods == _SHIFT and key in _INSERT_KEYS):
+        return True  # paste
+    if mods & _KEY_COMMAND_MODS:
+        return False  # a command
+    return not (key in _NON_TYPING_KEYS or _FUNCTION_KEY.fullmatch(key) or key.startswith("xf86"))
+
+
 def keys_leave_unsent(args: list[str]) -> bool | None:
     """S5: whether a key op that ran leaves typed text unsent in its window (True), sends it
     (False: an Enter with nothing typed or pasted after it), or does not change it (None: only
-    moves, selects or deletes). `args` is parse_keys output."""
+    moves, deletes, commands or other non-typing keys). By exclusion (L11): every key types unless
+    it is in `_NON_TYPING_KEYS`, a function or XF86 key, or pressed with ctrl/alt/logo (pastes
+    count as typing). `args` is parse_keys output."""
     state: bool | None = None
     for mods, key in key_combos(args):
         if key in _RETURN_KEYS:
             state = False
-        elif (not mods & _COMMAND_MODS and (len(key) == 1 or key in _CHAR_NAMES)) or (
-                "ctrl" in mods and key == "v") or (mods == _SHIFT and key in _INSERT_KEYS):
-            state = True  # types a character or pastes
+        elif _types(mods, key):
+            state = True
     return state
 
 

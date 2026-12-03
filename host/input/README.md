@@ -188,14 +188,18 @@ everything else as `-k`: key names, or `0x…` keysyms for text, so argv has no 
   keyboard blocklist (`blocked_reason`, terminals included) and no focused or a blocked window =
   refused: with niri's `focus-follows-mouse` the focused window is the one under the pointer.
   No confirmation (D23), except S5 of `odd/tasks/pc-cursor.md`: after a `type` into a window,
-  or a `key` that types characters or pastes (`ctrl+v`, `ctrl+shift+v`, `shift+Insert`), with
+  a `key` that types or pastes, or a middle click (it pastes the primary selection; L11), with
   no Enter after it in that window (a `key` whose last Enter has nothing typed or pasted after
   it, or a text ending in a newline), every click, on any window (L10), asks first with the
   D23 prompt and timeout (a click could send the typed text), naming the windows with unsent
   text, and, once allowed, re-reads the focus and clicks only if it is the same window and not
-  blocklisted. A cut or failed text counts as pending too; keys that only move, select or
-  delete change nothing; an Enter clears its own window. A confirmed click clears every window
-  (a refused one changes nothing, so the next click asks again); revoke and expiry clear every
+  blocklisted. A key types unless it is pressed with ctrl/alt/logo (a command; the pastes
+  `ctrl+v`, `ctrl+shift+v` and `shift+Insert` do count) or is a non-typing key (arrows,
+  Home/End, Page_Up/Down, Insert, BackSpace, Delete, Escape, Tab, F1-F35, Menu, Print, Pause,
+  the locks, modifier keysyms, XF86 keys; `checks._NON_TYPING_KEYS`); `altgr` combos type. A
+  cut or failed text counts as pending too; non-typing keys change nothing; an Enter clears its
+  own window. A confirmed click clears every window once `wlrctl` clicked (exit 0; if it fails
+  the marks stay; a refused one changes nothing, so the next click asks again); revoke and expiry clear every
   window, and an action cut by a revoke marks nothing. The helper has no notion of the agent's
   turn, so the pending text lasts the grant. With no unsent text, clicks never ask. `wlrctl` not on `PATH` = "Falta wlrctl … Pídele al usuario que lo
   instale". Timeout 3 s per run.

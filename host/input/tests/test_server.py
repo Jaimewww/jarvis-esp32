@@ -1800,6 +1800,36 @@ class UnsentClickTest(Base):
             self.assertEqual(await self._click_no_prompt(), {"ok": True}, window)
         self.assertEqual(self.clicks(), 4)
 
+    async def test_failed_click_keeps_the_marks(self) -> None:
+        # L11: the marks clear only once wlrctl clicked (exit 0); a failed click keeps them.
+        self.assertEqual(await self.agent({"op": "type", "text": "hola"}), {"ok": True})
+        (self.fake / "wlrctl_exit").write_text("1")
+        res, _ = await self._click_asks(allow=True)
+        self.assertFalse(res["ok"])
+        self.assertIn("wlrctl", res["error"])
+        (self.fake / "wlrctl_exit").write_text("0")
+        res, ev = await self._click_asks(allow=True)
+        self.assertEqual(res, {"ok": True})
+        self.assertIn("Notas", ev["message"])
+        self.assertEqual(await self._click_no_prompt(), {"ok": True})  # cleared after it clicked
+
+    async def test_middle_click_marks_the_window(self) -> None:
+        # L11: a middle click pastes the primary selection, so it leaves unsent text there.
+        self.assertEqual(await self._click_middle_no_prompt(), {"ok": True})
+        self.focus(SEARCH)
+        res, ev = await self._click_asks(allow=False)  # a left click anywhere now asks
+        self.assertFalse(res["ok"])
+        self.assertIn("Notas", ev["message"])
+        self.assertEqual(self.calls("wlrctl")[-1]["argv"], ["pointer", "click", "middle"])
+
+    async def _click_middle_no_prompt(self) -> dict:
+        r, w = await self.subscribe()
+        res = await self.agent({"op": "pointer", "action": "click", "button": "middle"})
+        with self.assertRaises(asyncio.TimeoutError):
+            await asyncio.wait_for(r.readline(), 0.2)
+        w.close()
+        return res
+
     async def test_refused_click_keeps_all_marks(self) -> None:
         await self._two_marks()
         res, _ = await self._click_asks(allow=False)

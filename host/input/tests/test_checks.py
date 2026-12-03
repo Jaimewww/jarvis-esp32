@@ -536,6 +536,33 @@ class PointerArgvTest(unittest.TestCase):
             self.assertLess(len(str(ctx.exception)), 300)
 
 
+class KeysLeaveUnsentTest(unittest.TestCase):
+    """S5 (L11): every key types unless it is a known non-typing key or a ctrl/alt/logo command."""
+
+    def unsent(self, keys: str) -> bool | None:
+        return checks.keys_leave_unsent(checks.parse_keys(keys))
+
+    def test_typing_keys_mark(self) -> None:
+        for keys in ["KP_1", "KP_Add", "at", "asterisk", "ntilde", "aacute", "parenleft", "altgr+2",
+                     "x", "shift+x", "space", "shift+1", "ctrl+v", "ctrl+shift+v", "shift+Insert",
+                     "Return x", "Left KP_Multiply"]:
+            self.assertIs(self.unsent(keys), True, keys)
+
+    def test_non_typing_keys_and_commands_change_nothing(self) -> None:
+        for keys in ["Left", "Right", "Up", "Down", "Home", "End", "Page_Up", "Page_Down", "Prior",
+                     "Next", "KP_Left", "KP_Home", "Insert", "BackSpace", "Delete", "KP_Delete",
+                     "Escape", "Tab", "shift+Tab", "ISO_Left_Tab", "F1", "F12", "F24", "F35", "Menu",
+                     "Print", "Pause", "Scroll_Lock", "Num_Lock", "Caps_Lock", "Shift_L",
+                     "Control_R", "Super_L", "ISO_Level3_Shift", "XF86AudioPlay", "XF86Copy",
+                     "ctrl+l", "ctrl+a", "ctrl+c", "alt+x", "alt+1", "super+1", "ctrl+alt+t",
+                     "ctrl+shift+Left"]:
+            self.assertIsNone(self.unsent(keys), keys)
+
+    def test_after_the_last_enter(self) -> None:
+        for keys in ["Return", "x Return", "at Return Tab", "ctrl+v KP_Enter"]:
+            self.assertIs(self.unsent(keys), False, keys)
+
+
 class LogPreviewTest(unittest.TestCase):
     def test_preview_never_full(self) -> None:
         secret = "mi clave secreta larguísima"

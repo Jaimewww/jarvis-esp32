@@ -554,6 +554,8 @@ class Helper:
             raise Deny("Falta wlrctl en el sistema, así que no puedo usar el cursor. "
                        "Pídele al usuario que lo instale.")
         action = req["action"]
+        window: checks.FocusedWindow | None = None
+        confirmed = False
         if action == "click":
             # S2: with niri's focus-follows-mouse the window under the pointer is the focused one,
             # so the keyboard's blocklist applies to it before every click.
@@ -565,20 +567,34 @@ class Helper:
                 raise Deny(f"{reason} No se hace clic.")
             if self._unsent:  # L10: any click, whatever window has focus
                 await self._confirm_unsent_click(window)
+                confirmed = True
         log.info("pointer %s %s", action, " ".join(argvs[0][3:]) if action != "move"
                  else f"{req.get('dx', 0)} {req.get('dy', 0)} ({len(argvs)} pasos)")
-        for i, argv in enumerate(argvs):
-            if i:
-                await asyncio.sleep(POINTER_STEP_PAUSE_S)
-            self._still_enabled()  # revoked during the previous step
-            code, _ = await self._run(argv, timeout=WLRCTL_TIMEOUT_S, capture=False, track=True)
-            if code != 0:
-                raise Deny(f"wlrctl terminó con código {code}")
+        ran = clicked = False
+        try:
+            for i, argv in enumerate(argvs):
+                if i:
+                    await asyncio.sleep(POINTER_STEP_PAUSE_S)
+                self._still_enabled()  # revoked during the previous step
+                ran = True
+                code, _ = await self._run(argv, timeout=WLRCTL_TIMEOUT_S, capture=False, track=True)
+                if code != 0:
+                    raise Deny(f"wlrctl terminó con código {code}")
+            clicked = window is not None
+        finally:
+            if window is not None and ran and self._enabled():  # a revoke already cleared them
+                if clicked and confirmed:  # L11: only once wlrctl clicked
+                    self._unsent.clear()
+                if req.get("button") == "middle":  # pastes the primary selection (L11)
+                    self._mark_unsent(window)
         return {"ok": True}
+
+    def _mark_unsent(self, window: checks.FocusedWindow) -> None:
+        self._unsent[window.id] = f"{window.app_id or '?'} («{window.title[:60]}»)"
 
     async def _confirm_unsent_click(self, window: checks.FocusedWindow) -> None:
         """S5 (D23, L10): while any window has text typed without Enter, a click could send it;
-        ask first. Only a confirmed click that is about to run clears the marks (all of them): a
+        ask first. The caller clears the marks (all of them) once the confirmed click ran; a
         refused one changes nothing."""
         labels = list(self._unsent.values())
         where = "; ".join(labels[:3]) + (f" y {len(labels) - 3} más" if len(labels) > 3 else "")
@@ -593,7 +609,6 @@ class Helper:
         reason = checks.blocked_reason(again, screenshot=False)  # its title may have changed
         if reason:
             raise Deny(f"{reason} No se hace clic.")
-        self._unsent.clear()
 
     async def _list_windows(self) -> list[checks.Window]:
         unreadable = "No pude leer la lista de ventanas (niri)."
@@ -811,7 +826,7 @@ class Helper:
                     if unsent is False and not done:
                         unsent = None  # the Enter may not have been pressed
                 if unsent:
-                    self._unsent[window.id] = f"{window.app_id or '?'} («{window.title[:60]}»)"
+                    self._mark_unsent(window)
                 elif unsent is False:
                     self._unsent.pop(window.id, None)
             if target is not None:
