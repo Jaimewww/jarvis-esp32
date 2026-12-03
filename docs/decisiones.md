@@ -323,11 +323,19 @@ menor a mayor riesgo, y cada etapa se prueba antes de pasar a la siguiente:
 |---|---|---|
 | a | Abrir aplicaciones y órdenes del sistema desde el agente | El servicio del daemon con acceso a la sesión gráfica (`WAYLAND_DISPLAY`) |
 | b | Teclado y capturas de pantalla | `wtype` y `grim`, como la rama `feat/linux-computer-use` del fork |
-| c | Cursor | Dispositivo virtual de Wayland con permisos propios |
+| c | Cursor: mover, clic y desplazar | `wlrctl` (puntero virtual de wlroots, que niri implementa desde la v25.02) |
 
 Los resguardos van antes que el control: permiso con vencimiento, parada de
 emergencia, lista de bloqueo y confirmación ante acciones irreversibles. Las etapas b y
 c no se habilitan sin ellos.
+
+**Etapa c (2026-12-03, `odd/tasks/pc-cursor.md`):** el ayudante `jarvis-input` mueve el
+puntero (en pasos cortos, para que se deslice), hace clic y desplaza con `wlrctl`, solo ante
+órdenes explícitas y sin capturas. Lleva los mismos resguardos que el teclado: permiso con
+vencimiento, el mismo candado y límite de acciones, y la parada de emergencia corta `wlrctl`.
+Antes de cada clic aplica la lista de bloqueo a la ventana enfocada; con `focus-follows-mouse`
+en niri (requisito documentado en `host/README.md`), esa es la ventana bajo el puntero, porque
+niri no informa dónde está el puntero.
 
 **Diagnóstico de la etapa a (2026-11-20):** el agente ya ejecuta órdenes del sistema,
 pero el servicio arrancó con el sistema, antes de que la sesión gráfica exportara
@@ -348,7 +356,8 @@ rechaza a propósito. Es un añadido sobre el servicio de D1, no un reemplazo.
   romperse si este la cambia. No se probó.
 - El daemon confía en que el control de la PC se protege solo. El permiso, la lista de
   bloqueo y las confirmaciones habría que escribirlos.
-- Mover el cursor en Wayland requiere un dispositivo virtual con permisos propios.
+- Mover el cursor en Wayland requiere un dispositivo virtual con permisos propios. Se
+  resolvió con `wlrctl` (etapa c, arriba).
 
 **Frontera con el catálogo (D8, D13):** las órdenes de bajo riesgo sin confirmación
 (abrir una aplicación conocida, volumen, multimedia) siguen siendo el catálogo y el
@@ -413,6 +422,8 @@ acción» de D22.
 | Equivalentes (L17): `Tab` y luego `space` o Enter en chat o correo; en un navegador, cambiar de pestaña (`ctrl+Tab`, `ctrl+1..9`…) y luego Enter; `KP_Delete`; `ctrl+Home ctrl+shift+End` y borrar; `ggdG` o `:%d` en el texto; `ctrl+F4`, `super+w`, `super+q`, `super+shift+e`, `ctrl+alt+Delete` | Sí |
 | Borrado repartido en dos llamadas a la misma ventana (`ctrl+a` y luego `Delete` o escribir encima; `g g` y luego `d shift+g`), dentro de 60 s, aunque haya acciones en otras ventanas en el medio (T16) | Sí |
 | Pegar (`ctrl+v`, `shift+Insert`), Enter o `Tab` (o un salto de línea o tabulador en el texto) sobre un `ctrl+a` pendiente (T16) | Sí |
+| Mover el cursor, hacer clic o desplazar (etapa c de D20) | No; el clic sobre una ventana de la lista de bloqueo se niega sin preguntar |
+| Cualquier clic, en cualquier ventana, mientras alguna ventana tenga texto que Jarvis escribió (con `type`, con teclas que escriben o pegan, o pegado con un clic del medio) sin mandar Enter después en esa ventana (un Enter con modificador, como Shift+Enter, no cuenta como envío) (S5, L10, L11 y L12 de `odd/tasks/pc-cursor.md`) | Sí; el aviso nombra las ventanas con texto sin enviar. Un clic confirmado que `wlrctl` hizo despeja todas (si falla, quedan); un Enter despeja su ventana; el fin del permiso, todas; un clic negado no cambia nada (el ayudante no sabe de turnos: dura lo que dura el permiso) |
 
 El ayudante recuerda en memoria la cola de la última acción en cada ventana (L17 (a); T16:
 hasta 8 ventanas, se olvida la usada hace más tiempo, 60 s cada una); una acción negada no la

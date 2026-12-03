@@ -88,7 +88,8 @@ class Base(unittest.IsolatedAsyncioTestCase):
         bindir = root / "bin"
         bindir.mkdir()
         self.bindir = bindir
-        for name in ["wtype", "grim", "niri", "gtk-launch", "xdg-open", "xdg-mime", "playerctl", "wpctl"]:
+        for name in ["wtype", "grim", "niri", "gtk-launch", "xdg-open", "xdg-mime", "playerctl", "wpctl",
+                     "wlrctl"]:
             p = bindir / name
             p.write_text(FAKE)
             p.chmod(0o755)
@@ -1559,6 +1560,371 @@ class MediaTest(Base):
     async def test_control_socket_does_not_know_it(self) -> None:
         res = await self.control({"op": "media", "action": "next"})
         self.assertIn("op desconocida", res["error"])
+
+
+class PointerTest(Base):
+    """T15 stage c: the pointer through wlrctl (fake on PATH; the real pointer never moves)."""
+
+    async def asyncSetUp(self) -> None:
+        await super().asyncSetUp()
+        await self.grant()
+
+    def wlrctl(self) -> list[list[str]]:
+        return [c["argv"] for c in self.calls("wlrctl")]
+
+    async def test_move_glides_in_short_steps_well_under_a_second(self) -> None:
+        # S6: no wall clock; the steps and the pauses between them add up to well under a second.
+        real, pauses = asyncio.sleep, []
+
+        async def spy(delay: float, *a: object, **k: object) -> object:
+            pauses.append(delay)
+            return await real(delay, *a, **k)
+
+        with mock.patch.object(server.asyncio, "sleep", spy):
+            res = await self.agent({"op": "pointer", "action": "move", "dx": 300, "dy": -120})
+        self.assertEqual(res, {"ok": True})
+        argvs = self.wlrctl()
+        self.assertEqual(len(argvs), server.checks.POINTER_MOVE_STEPS)
+        self.assertTrue(all(a[:2] == ["pointer", "move"] and len(a) == 4 for a in argvs), argvs)
+        self.assertEqual((sum(int(a[2]) for a in argvs), sum(int(a[3]) for a in argvs)), (300, -120))
+        self.assertEqual(pauses, [server.POINTER_STEP_PAUSE_S] * (len(argvs) - 1))
+        self.assertLess(sum(pauses), 0.5)
+        self.assertEqual(self.calls("niri"), [])  # a move reads no window
+
+    async def test_revoke_during_a_move_stops_the_remaining_steps(self) -> None:
+        real = self.helper._run
+
+        async def run(argv: list[str], **kw: Any) -> tuple[int, bytes]:
+            out = await real(argv, **kw)
+            if argv[0] == "wlrctl" and len(self.calls("wlrctl")) == 2:
+                self.assertTrue((await self.control({"op": "revoke"}))["ok"])
+            return out
+
+        with mock.patch.object(self.helper, "_run", run):
+            res = await self.agent({"op": "pointer", "action": "move", "dx": 300})
+        self.assertEqual(res, {"ok": False, "error": server.OFF})
+        self.assertEqual(len(self.calls("wlrctl")), 2)  # 10 of the 12 steps never ran
+
+    async def test_click_checks_the_focused_window_then_clicks(self) -> None:
+        for req, button in [({}, "left"), ({"button": "left"}, "left"), ({"button": "right"}, "right"),
+                            ({"button": "middle"}, "middle")]:
+            self.assertEqual(await self.agent({"op": "pointer", "action": "click", **req}), {"ok": True})
+            self.assertEqual(self.wlrctl()[-1], ["pointer", "click", button])
+        self.assertEqual([c["name"] for c in self.calls()], ["niri", "wlrctl"] * 4)
+        self.assertEqual(self.calls("niri")[0]["argv"], ["msg", "-j", "focused-window"])
+
+    async def test_scroll(self) -> None:
+        self.focus({"exit": 1})  # scrolling reads no window
+        self.assertEqual(await self.agent({"op": "pointer", "action": "scroll", "direction": "down"}), {"ok": True})
+        self.assertEqual(await self.agent({"op": "pointer", "action": "scroll", "direction": "up", "amount": 2}),
+                         {"ok": True})
+        self.assertEqual(self.wlrctl(), [["pointer", "scroll", "45", "0"], ["pointer", "scroll", "-30", "0"]])
+
+    async def test_off_without_grant_runs_nothing(self) -> None:
+        await self.control({"op": "revoke"})
+        for req in [{"action": "move", "dx": 10}, {"action": "click"}, {"action": "scroll", "direction": "up"}]:
+            res = await self.agent({"op": "pointer", **req})
+            self.assertEqual(res, {"ok": False, "error": server.OFF}, req)
+        self.assertEqual(self.calls(), [])
+
+    async def test_blocked_click_is_refused(self) -> None:
+        for w in [{"id": 1, "app_id": "org.keepassxc.KeePassXC", "title": "db"},
+                  {"id": 3, "app_id": "foot", "title": "jarvis"},
+                  {"id": 4, "app_id": "x", "title": "Authentication Required"}]:
+            self.focus(w)
+            res = await self.agent({"op": "pointer", "action": "click"})
+            self.assertFalse(res["ok"], w)
+            self.assertIn("bloqueo", res["error"])
+            self.assertIn("clic", res["error"])
+        for answer in [{"stdout": "null"}, {"exit": 1}]:  # no focused window, or unreadable
+            self.focus(answer)
+            self.assertFalse((await self.agent({"op": "pointer", "action": "click"}))["ok"], answer)
+        self.assertEqual(self.calls("wlrctl"), [])
+
+    async def test_rejects_invalid_requests(self) -> None:
+        for req in [{"op": "pointer"}, {"op": "pointer", "action": "drag"}, {"op": "pointer", "action": "move"},
+                    {"op": "pointer", "action": "move", "dx": 99999},
+                    {"op": "pointer", "action": "move", "dx": "10"},
+                    {"op": "pointer", "action": "click", "button": "back"},
+                    {"op": "pointer", "action": "scroll", "direction": "down", "amount": 50},
+                    {"op": "pointer", "action": "scroll", "direction": "sideways"}]:
+            res = await self.agent(req)
+            self.assertFalse(res["ok"], req)
+        self.assertEqual(self.calls(), [])
+
+    async def test_missing_wlrctl_is_named(self) -> None:
+        (self.bindir / "wlrctl").unlink()
+        with mock.patch.dict(os.environ, {"PATH": str(self.bindir)}):
+            res = await self.agent({"op": "pointer", "action": "move", "dx": 10})
+        self.assertFalse(res["ok"])
+        self.assertIn("Falta wlrctl", res["error"])
+        self.assertIn("instale", res["error"])
+        self.assertEqual(self.calls(), [])
+
+    async def test_wlrctl_failure(self) -> None:
+        (self.fake / "wlrctl_exit").write_text("1")
+        res = await self.agent({"op": "pointer", "action": "click"})
+        self.assertFalse(res["ok"])
+        self.assertIn("wlrctl", res["error"])
+
+    async def test_rate_limit(self) -> None:
+        r, w = await self.connect(self.agent_path)
+        results = [await self.ask_on(r, w, {"op": "pointer", "action": "scroll", "direction": "down"})
+                   for _ in range(11)]
+        self.assertTrue(all(x["ok"] for x in results[:10]))
+        self.assertIn("10 acciones por segundo", results[-1]["error"])
+        self.assertEqual(len(self.calls("wlrctl")), 10)
+
+    async def test_keyboard_unchanged_after_a_click(self) -> None:
+        self.assertTrue((await self.agent({"op": "pointer", "action": "click"}))["ok"])
+        res = await self.agent({"op": "key", "keys": "ctrl+l", "intent": "barra"})
+        self.assertEqual(res, {"ok": True})
+        [c] = self.calls("wtype")
+        self.assertEqual(c["argv"], slots.key_argv(["-M", "ctrl", "-k", "l", "-m", "ctrl"])[1:])
+        self.assertEqual(len(self.calls("wlrctl")), 1)
+
+    async def test_control_socket_does_not_know_it(self) -> None:
+        res = await self.control({"op": "pointer", "action": "click"})
+        self.assertIn("op desconocida", res["error"])
+
+
+class UnsentClickTest(Base):
+    """S5: a click on a window where Jarvis typed text and sent no Enter asks first (D23); the
+    pending text is remembered per window for the grant, until an Enter or a click there."""
+    confirm_timeout = 0.6
+
+    async def asyncSetUp(self) -> None:
+        await super().asyncSetUp()
+        await self.grant()
+        self.helper._limiter = server.checks.RateLimiter(100, server.RATE_WINDOW_S)
+
+    def clicks(self) -> int:
+        return len([c for c in self.calls("wlrctl") if c["argv"][:2] == ["pointer", "click"]])
+
+    async def _click_asks(self, allow: bool) -> tuple[dict, dict]:
+        r, w = await self.subscribe()
+        task = asyncio.create_task(self.agent({"op": "pointer", "action": "click"}))
+        ev = await self.next_event(r)
+        self.assertEqual(ev["event"], "confirm")
+        await self.ask_on(r, w, {"op": "answer", "id": ev["id"], "allow": allow})
+        res = await task
+        w.close()
+        return res, ev
+
+    async def _click_no_prompt(self) -> dict:
+        r, w = await self.subscribe()
+        res = await self.agent({"op": "pointer", "action": "click"})
+        with self.assertRaises(asyncio.TimeoutError):
+            await asyncio.wait_for(r.readline(), 0.2)
+        w.close()
+        return res
+
+    async def test_refused_click_after_typing_without_enter_clicks_nothing(self) -> None:
+        self.assertEqual(await self.agent({"op": "type", "text": "hola"}), {"ok": True})
+        res, ev = await self._click_asks(allow=False)
+        self.assertFalse(res["ok"])
+        self.assertIn("no confirmó", res["error"])
+        self.assertEqual(ev["timeout_s"], 0.6)  # the D23 prompt and timeout
+        self.assertIn("org.gnome.TextEditor", ev["message"])
+        self.assertIn("Notas", ev["message"])
+        self.assertIn("sin enviar", ev["message"])
+        self.assertEqual(self.clicks(), 0)
+        # D23: a refused action changes nothing, so the next click there asks again (H1)
+        res, _ = await self._click_asks(allow=False)
+        self.assertFalse(res["ok"])
+        self.assertEqual(self.clicks(), 0)
+
+    async def test_timed_out_click_keeps_it_pending(self) -> None:
+        self.assertEqual(await self.agent({"op": "type", "text": "hola"}), {"ok": True})
+        r, w = await self.subscribe()
+        res = await self.agent({"op": "pointer", "action": "click"})  # nobody answers
+        self.assertFalse(res["ok"])
+        self.assertEqual((await self.next_event(r))["event"], "confirm")
+        w.close()
+        res, _ = await self._click_asks(allow=False)
+        self.assertFalse(res["ok"])
+        self.assertEqual(self.clicks(), 0)
+
+    async def test_confirmed_click_runs_once_then_clears(self) -> None:
+        self.assertEqual(await self.agent({"op": "type", "text": "hola"}), {"ok": True})
+        res, _ = await self._click_asks(allow=True)
+        self.assertEqual(res, {"ok": True})
+        self.assertEqual(self.calls("wlrctl")[-1]["argv"], ["pointer", "click", "left"])
+        self.assertEqual(self.clicks(), 1)
+        self.assertEqual(await self._click_no_prompt(), {"ok": True})
+        self.assertEqual(self.clicks(), 2)
+
+    async def test_no_prompt_after_enter(self) -> None:
+        for reqs in [[{"op": "type", "text": "hola"}, {"op": "key", "keys": "Return"}],
+                     [{"op": "type", "text": "hola"}, {"op": "key", "keys": "KP_Enter"}],
+                     [{"op": "type", "text": "hola\n"}]]:
+            for req in reqs:
+                self.assertEqual(await self.agent(req), {"ok": True}, req)
+            self.assertEqual(await self._click_no_prompt(), {"ok": True}, reqs)
+
+    async def test_other_keys_keep_it_pending(self) -> None:
+        self.assertEqual(await self.agent({"op": "type", "text": "hola"}), {"ok": True})
+        self.assertEqual(await self.agent({"op": "key", "keys": "BackSpace"}), {"ok": True})
+        res, _ = await self._click_asks(allow=False)
+        self.assertFalse(res["ok"])
+
+    async def test_click_on_another_window_asks_and_names_it(self) -> None:
+        # L10: while any window has unsent text, every click asks, whatever window has focus.
+        self.assertEqual(await self.agent({"op": "type", "text": "hola"}), {"ok": True})
+        self.focus(SEARCH)
+        res, ev = await self._click_asks(allow=False)
+        self.assertFalse(res["ok"])
+        self.assertIn("brave-browser", ev["message"])  # where the click goes
+        self.assertIn("org.gnome.TextEditor", ev["message"])  # where the text waits
+        self.assertIn("Notas", ev["message"])
+        self.assertEqual(self.clicks(), 0)
+        self.focus(EDITOR)  # still pending on the window it was typed into
+        res, _ = await self._click_asks(allow=False)
+        self.assertFalse(res["ok"])
+
+    async def _two_marks(self) -> None:
+        self.assertEqual(await self.agent({"op": "type", "text": "hola"}), {"ok": True})
+        self.focus(BRAVE)
+        self.assertEqual(await self.agent({"op": "type", "text": "chau"}), {"ok": True})
+        self.focus(SEARCH)
+
+    async def test_confirmed_click_clears_all_marks(self) -> None:
+        await self._two_marks()
+        res, ev = await self._click_asks(allow=True)
+        self.assertEqual(res, {"ok": True})
+        self.assertIn("Notas", ev["message"])
+        self.assertIn("Gmail", ev["message"])
+        self.assertEqual(self.clicks(), 1)
+        for window in [EDITOR, BRAVE, SEARCH]:
+            self.focus(window)
+            self.assertEqual(await self._click_no_prompt(), {"ok": True}, window)
+        self.assertEqual(self.clicks(), 4)
+
+    async def test_failed_click_keeps_the_marks(self) -> None:
+        # L11: the marks clear only once wlrctl clicked (exit 0); a failed click keeps them.
+        self.assertEqual(await self.agent({"op": "type", "text": "hola"}), {"ok": True})
+        (self.fake / "wlrctl_exit").write_text("1")
+        res, _ = await self._click_asks(allow=True)
+        self.assertFalse(res["ok"])
+        self.assertIn("wlrctl", res["error"])
+        (self.fake / "wlrctl_exit").write_text("0")
+        res, ev = await self._click_asks(allow=True)
+        self.assertEqual(res, {"ok": True})
+        self.assertIn("Notas", ev["message"])
+        self.assertEqual(await self._click_no_prompt(), {"ok": True})  # cleared after it clicked
+
+    async def test_middle_click_marks_the_window(self) -> None:
+        # L11: a middle click pastes the primary selection, so it leaves unsent text there.
+        self.assertEqual(await self._click_middle_no_prompt(), {"ok": True})
+        self.focus(SEARCH)
+        res, ev = await self._click_asks(allow=False)  # a left click anywhere now asks
+        self.assertFalse(res["ok"])
+        self.assertIn("Notas", ev["message"])
+        self.assertEqual(self.calls("wlrctl")[-1]["argv"], ["pointer", "click", "middle"])
+
+    async def _click_middle_no_prompt(self) -> dict:
+        r, w = await self.subscribe()
+        res = await self.agent({"op": "pointer", "action": "click", "button": "middle"})
+        with self.assertRaises(asyncio.TimeoutError):
+            await asyncio.wait_for(r.readline(), 0.2)
+        w.close()
+        return res
+
+    async def test_refused_click_keeps_all_marks(self) -> None:
+        await self._two_marks()
+        res, _ = await self._click_asks(allow=False)
+        self.assertFalse(res["ok"])
+        for window in [EDITOR, BRAVE]:
+            self.focus(window)
+            res, ev = await self._click_asks(allow=False)
+            self.assertFalse(res["ok"], window)
+            self.assertIn("Notas", ev["message"])
+            self.assertIn("Gmail", ev["message"])
+        self.assertEqual(self.clicks(), 0)
+
+    async def test_revoke_clears_it(self) -> None:
+        self.assertEqual(await self.agent({"op": "type", "text": "hola"}), {"ok": True})
+        await self.control({"op": "revoke"})
+        await self.grant()
+        self.assertEqual(await self._click_no_prompt(), {"ok": True})
+
+    async def test_no_tui_denies_the_click(self) -> None:
+        self.assertEqual(await self.agent({"op": "type", "text": "hola"}), {"ok": True})
+        res = await self.agent({"op": "pointer", "action": "click"})
+        self.assertFalse(res["ok"])
+        self.assertEqual(self.clicks(), 0)
+        res, _ = await self._click_asks(allow=False)  # still pending once a TUI is there (H1)
+        self.assertFalse(res["ok"])
+        self.assertEqual(self.clicks(), 0)
+
+    async def test_keys_that_type_or_paste_mark_it(self) -> None:
+        # M1: a key op that types characters or pastes leaves unsent text, unless nothing is
+        # typed or pasted after its last Enter.
+        for keys in ["h o l a", "space", "ctrl+v", "ctrl+shift+v", "shift+Insert", "Return x y",
+                     "x Return ctrl+v"]:
+            self.assertEqual(await self.agent({"op": "key", "keys": keys}), {"ok": True}, keys)
+            res, _ = await self._click_asks(allow=True)
+            self.assertEqual(res, {"ok": True}, keys)
+
+    async def test_keys_ending_in_enter_or_only_moving_leave_it_alone(self) -> None:
+        for keys in ["x y Return", "ctrl+v Return", "Left", "ctrl+l", "shift+Tab"]:
+            self.assertEqual(await self.agent({"op": "key", "keys": keys}), {"ok": True}, keys)
+            self.assertEqual(await self._click_no_prompt(), {"ok": True}, keys)
+        # navigation keys do not clear text typed before them either
+        self.assertEqual(await self.agent({"op": "type", "text": "hola"}), {"ok": True})
+        self.assertEqual(await self.agent({"op": "key", "keys": "Left ctrl+End"}), {"ok": True})
+        res, _ = await self._click_asks(allow=False)
+        self.assertFalse(res["ok"])
+
+    async def test_revoke_while_typing_does_not_mark_it(self) -> None:
+        # L1: the typing was cut by a revoke; the next grant starts clean.
+        real = self.helper._run
+
+        async def run(argv: list[str], **kw: Any) -> tuple[int, bytes]:
+            out = await real(argv, **kw)
+            if argv[0] == "wtype":
+                self.assertTrue((await self.control({"op": "revoke"}))["ok"])
+            return out
+
+        with mock.patch.object(self.helper, "_run", run):
+            res = await self.agent({"op": "type", "text": "hola"})
+        self.assertEqual(res, {"ok": True})  # the text was typed; the revoke came right after
+        await self.grant()
+        self.assertEqual(await self._click_no_prompt(), {"ok": True})
+
+    async def test_blocked_window_after_confirming_clicks_nothing(self) -> None:
+        # L2: same window id, but after the prompt it is a blocked window (a security dialog title).
+        self.assertEqual(await self.agent({"op": "type", "text": "hola"}), {"ok": True})
+        self.focus(EDITOR, {**EDITOR, "title": "Authentication Required"})
+        res, _ = await self._click_asks(allow=True)
+        self.assertFalse(res["ok"])
+        self.assertIn("bloqueo", res["error"])
+        self.assertEqual(self.clicks(), 0)
+
+    async def test_focus_change_while_asking_clicks_nothing(self) -> None:
+        self.assertEqual(await self.agent({"op": "type", "text": "hola"}), {"ok": True})
+        self.focus(EDITOR, {"id": 3, "app_id": "foot", "title": "jarvis"})  # moved while asking
+        res, _ = await self._click_asks(allow=True)
+        self.assertFalse(res["ok"])
+        self.assertIn("foco", res["error"])
+        self.assertEqual(self.clicks(), 0)
+
+    async def test_keyboard_confirmations_unchanged_with_text_pending(self) -> None:
+        self.focus(BRAVE)
+        self.assertEqual(await self.agent({"op": "type", "text": "hola"}), {"ok": True})
+        r, w = await self.subscribe()
+        task = asyncio.create_task(self.agent({"op": "key", "keys": "Return"}))
+        ev = await self.next_event(r)
+        self.assertEqual(ev["title"], "¿Permitir que Jarvis pulse Return?")
+        self.assertIn("enviar en un chat o correo", ev["message"])
+        self.assertNotIn("sin enviar", ev["message"])
+        await self.ask_on(r, w, {"op": "answer", "id": ev["id"], "allow": False})
+        self.assertFalse((await task)["ok"])
+        w.close()
+        self.assertEqual(len(self.calls("wtype")), 1)
+        # the refused Return never ran, so the text is still unsent
+        res, _ = await self._click_asks(allow=False)
+        self.assertFalse(res["ok"])
 
 
 class ScreenshotWindowTest(Base):

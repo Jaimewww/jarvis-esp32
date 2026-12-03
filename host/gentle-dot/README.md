@@ -56,6 +56,7 @@ agente (pc_*) ── agent.sock ────┘   la pantalla)  └── (argv,
 | `pc_write_in{app,text,intent}` | compuesta (T10): `windows`, `open` si la app no tiene ventana y `windows` hasta que aparezca, y `{"op":"type",…,"window_id":7}` | `/control on` (lo pide `type`) |
 | `pc_run{app,keys,intent}` | compuesta (T10): igual, con `{"op":"key",…,"window_id":7}` | `/control on` (lo pide `key`) |
 | `pc_media{action}` | `{"op":"media","action":"volume_up"}`; `action` ∈ `play_pause`, `next`, `previous` (playerctl), `volume_up`, `volume_down` (±5 %, tope 100 %), `mute`, `unmute` (explícitos, no alternan) (wpctl); no depende del foco (T15) | no (catálogo, D8) |
+| `pc_pointer{action,dx?,dy?,button?,direction?,amount?}` | `{"op":"pointer","action":"move","dx":300,"dy":0}`, `{"op":"pointer","action":"click","button":"left"}` o `{"op":"pointer","action":"scroll","direction":"down","amount":3}` (etapa c de D20, `wlrctl`); el clic se niega si la ventana enfocada, que con `focus-follows-mouse` es la que está bajo el puntero, está en la lista de bloqueo, y pide confirmación mientras alguna ventana tenga texto que el agente escribió sin mandar Enter | `/control on` |
 | `pc_screenshot{scale?,window_id?}` | `{"op":"screenshot","scale":0.5,"window_id":42}` (0,1–1) → `png_base64` (S17: con `window_id` el ayudante enfoca esa ventana, captura su monitor y devuelve el foco; sin él, la pantalla tal cual) | `/control on` |
 
 Los errores del ayudante (`{"ok":false,"error":"…"}`) vuelven tal cual como error de la
@@ -78,7 +79,7 @@ Antes de cada turno del usuario la extensión agrega un mensaje oculto (`before_
 `jarvis-stop` manda `{"op":"revoke"}` a `$XDG_RUNTIME_DIR/jarvis-control/control.sock` (la
 llave principal), después `{"type":"abort"}` al daemon (`ws://127.0.0.1:${GENTLE_DOT_PORT:-4317}/ws`,
 hello con protocolo 1 y el token leído de `${GENTLE_DOT_DATA_DIR:-~/.gentle-dot}/token`, que
-nunca imprime) y, de respaldo, `pkill -x wtype`. Si el ayudante o el daemon no están, lo dice
+nunca imprime) y, de respaldo, `pkill -x wtype` y `pkill -x wlrctl`. Si el ayudante o el daemon no están, lo dice
 y sigue (sin ayudante no hay permiso activo). Siempre sale con 0; si hay `notify-send`, avisa
 en el escritorio (`JARVIS_STOP_NOTIFY=0` lo apaga).
 

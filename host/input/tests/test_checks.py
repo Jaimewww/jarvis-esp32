@@ -475,6 +475,100 @@ class MediaArgvTest(unittest.TestCase):
             self.assertLess(len(str(ctx.exception)), 300)
 
 
+class PointerArgvTest(unittest.TestCase):
+    """T15 stage c (S1): a pointer request maps to fixed wlrctl argvs; nothing else is accepted."""
+
+    def moves(self, dx: int, dy: int) -> list[tuple[int, int]]:
+        argvs = checks.pointer_argvs({"action": "move", "dx": dx, "dy": dy})
+        for argv in argvs:
+            self.assertEqual(argv[:3], ["wlrctl", "pointer", "move"])
+            self.assertEqual(len(argv), 5)
+        return [(int(a[3]), int(a[4])) for a in argvs]
+
+    def test_move_animates_in_steps_that_sum_to_the_displacement(self) -> None:
+        for dx, dy in [(300, -120), (-4000, 4000), (7, 0), (0, -1), (1, 1), (-13, 5), (25, 24)]:
+            steps = self.moves(dx, dy)
+            self.assertEqual((sum(s[0] for s in steps), sum(s[1] for s in steps)), (dx, dy), (dx, dy))
+            self.assertEqual(len(steps), min(checks.POINTER_MOVE_STEPS, max(abs(dx), abs(dy))))
+            self.assertTrue(all(s != (0, 0) for s in steps), steps)
+
+    def test_long_move_glides_in_even_steps(self) -> None:
+        steps = self.moves(240, 0)
+        self.assertEqual(len(steps), checks.POINTER_MOVE_STEPS)
+        self.assertEqual({s[0] for s in steps}, {240 // checks.POINTER_MOVE_STEPS})
+
+    def test_move_defaults_missing_axis_to_zero(self) -> None:
+        self.assertEqual(checks.pointer_argvs({"action": "move", "dx": 2}),
+                         [["wlrctl", "pointer", "move", "1", "0"]] * 2)
+
+    def test_click(self) -> None:
+        self.assertEqual(checks.pointer_argvs({"action": "click"}), [["wlrctl", "pointer", "click", "left"]])
+        for button in ["left", "right", "middle"]:
+            self.assertEqual(checks.pointer_argvs({"action": "click", "button": button}),
+                             [["wlrctl", "pointer", "click", button]])
+
+    def test_scroll_dy_first(self) -> None:
+        unit = checks.POINTER_SCROLL_UNIT
+        self.assertEqual(checks.pointer_argvs({"action": "scroll", "direction": "down"}),
+                         [["wlrctl", "pointer", "scroll", str(3 * unit), "0"]])
+        self.assertEqual(checks.pointer_argvs({"action": "scroll", "direction": "up", "amount": 1}),
+                         [["wlrctl", "pointer", "scroll", str(-unit), "0"]])
+        self.assertEqual(checks.pointer_argvs({"action": "scroll", "direction": "down", "amount": 10}),
+                         [["wlrctl", "pointer", "scroll", str(10 * unit), "0"]])
+
+    def test_rejects_anything_else(self) -> None:
+        bad: list[object] = [
+            None, [], "move", {}, {"action": "drag"}, {"action": 3}, {"action": "MOVE", "dx": 1},
+            {"action": "move"}, {"action": "move", "dx": 0, "dy": 0}, {"action": "move", "dx": 1.5},
+            {"action": "move", "dx": True}, {"action": "move", "dx": "10"}, {"action": "move", "dx": 4001},
+            {"action": "move", "dy": -4001}, {"action": "move", "dx": float("nan")},
+            {"action": "move", "dx": 1, "button": "left"}, {"action": "click", "button": "Left"},
+            {"action": "click", "button": "left --evil"}, {"action": "click", "button": 1},
+            {"action": "click", "dx": 1}, {"action": "scroll"}, {"action": "scroll", "direction": "left"},
+            {"action": "scroll", "direction": "down", "amount": 0},
+            {"action": "scroll", "direction": "down", "amount": 11},
+            {"action": "scroll", "direction": "down", "amount": 2.0},
+            {"action": "scroll", "direction": "down", "button": "left"},
+        ]
+        for req in bad:
+            with self.assertRaises(ValueError, msg=repr(req)) as ctx:
+                checks.pointer_argvs(req)  # type: ignore[arg-type]
+            self.assertLess(len(str(ctx.exception)), 300)
+
+
+class KeysLeaveUnsentTest(unittest.TestCase):
+    """S5 (L11): every key types unless it is a known non-typing key or a ctrl/alt/logo command."""
+
+    def unsent(self, keys: str) -> bool | None:
+        return checks.keys_leave_unsent(checks.parse_keys(keys))
+
+    def test_typing_keys_mark(self) -> None:
+        for keys in ["KP_1", "KP_Add", "at", "asterisk", "ntilde", "aacute", "parenleft", "altgr+2",
+                     "x", "shift+x", "space", "shift+1", "ctrl+v", "ctrl+shift+v", "shift+Insert",
+                     "Return x", "Left KP_Multiply", "XF86Paste", "x Return XF86Paste"]:
+            self.assertIs(self.unsent(keys), True, keys)
+
+    def test_enter_with_a_modifier_keeps_it_unsent(self) -> None:
+        # L12: shift+Return is a new line in most chats, and ctrl/alt+Return send in some apps
+        # and not in others, so only a bare Enter counts as sent.
+        for keys in ["x shift+Return", "x ctrl+Return", "x alt+KP_Enter", "shift+Return"]:
+            self.assertIs(self.unsent(keys), True, keys)
+
+    def test_non_typing_keys_and_commands_change_nothing(self) -> None:
+        for keys in ["Left", "Right", "Up", "Down", "Home", "End", "Page_Up", "Page_Down", "Prior",
+                     "Next", "KP_Left", "KP_Home", "Insert", "BackSpace", "Delete", "KP_Delete",
+                     "Escape", "Tab", "shift+Tab", "ISO_Left_Tab", "F1", "F12", "F24", "F35", "Menu",
+                     "Print", "Pause", "Scroll_Lock", "Num_Lock", "Caps_Lock", "Shift_L",
+                     "Control_R", "Super_L", "ISO_Level3_Shift", "XF86AudioPlay", "XF86Copy",
+                     "ctrl+l", "ctrl+a", "ctrl+c", "alt+x", "alt+1", "super+1", "ctrl+alt+t",
+                     "ctrl+shift+Left"]:
+            self.assertIsNone(self.unsent(keys), keys)
+
+    def test_after_the_last_enter(self) -> None:
+        for keys in ["Return", "x Return", "at Return Tab", "ctrl+v KP_Enter"]:
+            self.assertIs(self.unsent(keys), False, keys)
+
+
 class LogPreviewTest(unittest.TestCase):
     def test_preview_never_full(self) -> None:
         secret = "mi clave secreta larguísima"

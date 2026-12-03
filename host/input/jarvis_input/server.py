@@ -40,6 +40,8 @@ WTYPE_TIMEOUT_S = 60.0
 GRIM_TIMEOUT_S = 15.0
 OPEN_WAIT_S = 5.0
 MEDIA_TIMEOUT_S = 3.0
+WLRCTL_TIMEOUT_S = 3.0
+POINTER_STEP_PAUSE_S = 0.015  # between move steps: 12 steps glide in well under a second (S1)
 FOCUS_CONFIRM_S, FOCUS_POLL_S = 0.5, 0.05
 RESTORE_DELAY_S = 0.1  # let the target app take the last keys before focus goes back (S16)
 # After focus moves to another window, Electron apps (VS Code) need a moment to give the
@@ -170,6 +172,9 @@ class Helper:
         self._action_lock = asyncio.Lock()
         self._limiter = checks.RateLimiter(RATE_MAX, RATE_WINDOW_S)
         self._tails = checks.KeyTails()  # L17 (a): clear-all split across calls
+        # S5: windows with text Jarvis typed and sent no Enter after, for as long as the grant lasts
+        # (window id -> "app_id («title»)" as it was typed, for the prompt)
+        self._unsent: dict[int, str] = {}
         self._expires_mono: float | None = None
         self._expires_at: str | None = None
         self._timer: asyncio.TimerHandle | None = None
@@ -235,6 +240,7 @@ class Helper:
     def _clear_permission(self) -> None:
         self._expires_mono = None
         self._expires_at = None
+        self._unsent.clear()
         if self._timer is not None:
             self._timer.cancel()
             self._timer = None
@@ -419,7 +425,7 @@ class Helper:
                 return await self._apps(req)
             if op == "media":
                 return await self._media(req)
-            if op in ("type", "key", "screenshot", "windows", "focus"):
+            if op in ("type", "key", "screenshot", "windows", "focus", "pointer"):
                 if not self._enabled():
                     log.info("%s denegado: sin permiso", op)
                     return _err(OFF)
@@ -432,6 +438,8 @@ class Helper:
                         return await self._windows()
                     if op == "focus":
                         return await self._focus_window(req)
+                    if op == "pointer":
+                        return await self._pointer(req)
                     return await self._screenshot(req)
             return _err(f"op desconocida en agent.sock: {op[:40]!r}")
         except Deny as e:
@@ -535,6 +543,72 @@ class Helper:
                            f"terminó con código {code}).")
             raise Deny(f"No pude cambiar el volumen (wpctl terminó con código {code}).")
         return {"ok": True}
+
+    async def _pointer(self, req: dict[str, Any]) -> dict[str, Any]:
+        """T15 stage c: move (animated in steps), click or scroll through wlrctl (S1-S3)."""
+        try:
+            argvs = checks.pointer_argvs(req)
+        except ValueError as e:
+            raise Deny(str(e)) from None
+        if shutil.which("wlrctl") is None:
+            raise Deny("Falta wlrctl en el sistema, así que no puedo usar el cursor. "
+                       "Pídele al usuario que lo instale.")
+        action = req["action"]
+        window: checks.FocusedWindow | None = None
+        confirmed = False
+        if action == "click":
+            # S2: with niri's focus-follows-mouse the window under the pointer is the focused one,
+            # so the keyboard's blocklist applies to it before every click.
+            window = await self._focus()
+            if window is None:
+                raise Deny("No hay ninguna ventana enfocada bajo el puntero; no se hace clic.")
+            reason = checks.blocked_reason(window, screenshot=False)
+            if reason:
+                raise Deny(f"{reason} No se hace clic.")
+            if self._unsent:  # L10: any click, whatever window has focus
+                await self._confirm_unsent_click(window)
+                confirmed = True
+        log.info("pointer %s %s", action, " ".join(argvs[0][3:]) if action != "move"
+                 else f"{req.get('dx', 0)} {req.get('dy', 0)} ({len(argvs)} pasos)")
+        ran = clicked = False
+        try:
+            for i, argv in enumerate(argvs):
+                if i:
+                    await asyncio.sleep(POINTER_STEP_PAUSE_S)
+                self._still_enabled()  # revoked during the previous step
+                ran = True
+                code, _ = await self._run(argv, timeout=WLRCTL_TIMEOUT_S, capture=False, track=True)
+                if code != 0:
+                    raise Deny(f"wlrctl terminó con código {code}")
+            clicked = window is not None
+        finally:
+            if window is not None and ran and self._enabled():  # a revoke already cleared them
+                if clicked and confirmed:  # L11: only once wlrctl clicked
+                    self._unsent.clear()
+                if req.get("button") == "middle":  # pastes the primary selection (L11)
+                    self._mark_unsent(window)
+        return {"ok": True}
+
+    def _mark_unsent(self, window: checks.FocusedWindow) -> None:
+        self._unsent[window.id] = f"{window.app_id or '?'} («{window.title[:60]}»)"
+
+    async def _confirm_unsent_click(self, window: checks.FocusedWindow) -> None:
+        """S5 (D23, L10): while any window has text typed without Enter, a click could send it;
+        ask first. The caller clears the marks (all of them) once the confirmed click ran; a
+        refused one changes nothing."""
+        labels = list(self._unsent.values())
+        where = "; ".join(labels[:3]) + (f" y {len(labels) - 3} más" if len(labels) > 3 else "")
+        message = (f"hacer clic en {window.app_id or '?'} («{window.title[:80]}»). Jarvis escribió "
+                   f"texto y no mandó Enter en {where} (texto sin enviar): un clic podría enviarlo.")
+        if not await self._confirm("¿Permitir que Jarvis haga clic?", message):
+            raise Deny("El usuario no confirmó la acción (denegada, sin respuesta o sin TUI conectada).")
+        self._still_enabled()
+        again = await self._focus()  # the pointer may have moved to another window while asking
+        if again is None or again.id != window.id:
+            raise Deny("El foco cambió mientras se pedía confirmación; no se hizo clic.")
+        reason = checks.blocked_reason(again, screenshot=False)  # its title may have changed
+        if reason:
+            raise Deny(f"{reason} No se hace clic.")
 
     async def _list_windows(self) -> list[checks.Window]:
         unreadable = "No pude leer la lista de ventanas (niri)."
@@ -703,7 +777,7 @@ class Helper:
                 raise Deny("El usuario no confirmó la acción (denegada, sin respuesta o sin TUI conectada).")
             self._still_enabled()
         prev_id: int | None = None
-        ran = False
+        ran = done = False
         try:
             if target is not None:
                 current = await self._focus()
@@ -738,9 +812,23 @@ class Helper:
                     typed = checks.next_tail(typed, keys=piece_keys, text=piece_text, failed=code != 0)
                 if code != 0:
                     raise Deny(f"wtype terminó con código {code}")
+            done = True
         finally:
             if ran:
                 self._tails.record(window.id, typed)
+            if ran and self._enabled():  # a revoke or expiry already cleared every mark (L1)
+                # S5: typed text is pending until an Enter ran in the same window; a cut or failed
+                # text may have typed any part of it, so it counts as pending too.
+                if text is not None:
+                    unsent: bool | None = not (done and text.endswith("\n"))
+                else:
+                    unsent = checks.keys_leave_unsent(keys or [])
+                    if unsent is False and not done:
+                        unsent = None  # the Enter may not have been pressed
+                if unsent:
+                    self._mark_unsent(window)
+                elif unsent is False:
+                    self._unsent.pop(window.id, None)
             if target is not None:
                 await self._restore_focus(prev_id, target.id)
         return {"ok": True} if target is None else {"ok": True, "window_id": target.id}

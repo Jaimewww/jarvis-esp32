@@ -644,6 +644,50 @@ def next_tail(tail: KeyTail, *, keys: list[str] | None = None, text: str | None 
     return KeyTail(after.recent, after.select_all or tail.select_all, after.corner or tail.corner)
 
 
+# S5 (L11): keys that type nothing (lowercase keysyms). Any other key without ctrl/alt/logo types.
+_NON_TYPING_KEYS = {
+    "left", "right", "up", "down", "home", "end", "begin", "page_up", "page_down", "prior", "next",
+    "kp_left", "kp_right", "kp_up", "kp_down", "kp_home", "kp_end", "kp_begin", "kp_page_up",
+    "kp_page_down", "kp_prior", "kp_next", "insert", "kp_insert", "backspace", "delete", "kp_delete",
+    "escape", "tab", "iso_left_tab", "kp_tab", "menu", "print", "pause", "break", "sys_req",
+    "scroll_lock", "num_lock", "caps_lock", "shift_lock",
+    # modifier-only keysyms
+    "shift_l", "shift_r", "control_l", "control_r", "alt_l", "alt_r", "meta_l", "meta_r",
+    "super_l", "super_r", "hyper_l", "hyper_r", "iso_level3_shift", "iso_level5_shift",
+    "mode_switch", "iso_next_group",
+}
+_FUNCTION_KEY = re.compile(r"f([1-9]|[12][0-9]|3[0-5])")
+_KEY_COMMAND_MODS = frozenset({"ctrl", "alt", "logo"})  # altgr types (third-level characters)
+
+
+def _types(mods: frozenset[str], key: str) -> bool:
+    """Whether a press (lowercase key) types a character or pastes."""
+    if (("ctrl" in mods and key == "v") or (mods == _SHIFT and key in _INSERT_KEYS)
+            or key == "xf86paste"):
+        return True  # paste
+    if mods & _KEY_COMMAND_MODS:
+        return False  # a command
+    return not (key in _NON_TYPING_KEYS or _FUNCTION_KEY.fullmatch(key) or key.startswith("xf86"))
+
+
+def keys_leave_unsent(args: list[str]) -> bool | None:
+    """S5: whether a key op that ran leaves typed text unsent in its window (True), sends it
+    (False: an Enter with nothing typed or pasted after it), or does not change it (None: only
+    moves, deletes, commands or other non-typing keys). By exclusion (L11): every key types unless
+    it is in `_NON_TYPING_KEYS`, a function or XF86 key, or pressed with ctrl/alt/logo (pastes,
+    XF86Paste included, count as typing). An Enter with any modifier keeps it unsent (L12).
+    `args` is parse_keys output."""
+    state: bool | None = None
+    for mods, key in key_combos(args):
+        if key in _RETURN_KEYS and not mods:
+            state = False  # only a bare Enter sends (L12): shift+Return is a new line in chats
+        elif key in _RETURN_KEYS:
+            state = True
+        elif _types(mods, key):
+            state = True
+    return state
+
+
 class KeyTails:
     """The tail of the last action typed into each window (L17 (a), T16): memory only, at most
     `size` windows (the least recently recorded one is forgotten), each entry forgotten `ttl`
@@ -723,6 +767,59 @@ def media_argv(action: object) -> list[str]:
     if not isinstance(action, str) or action not in _MEDIA_ARGV:
         raise ValueError("action debe ser una de: " + ", ".join(MEDIA_ACTIONS))
     return list(_MEDIA_ARGV[action])
+
+
+# --- pointer (T15, D20 stage c) -----------------------------------------------------------
+
+# wlrctl 0.2.2: `pointer move <dx> <dy>` (relative pixels, positive right/down),
+# `pointer click [left|right|middle]`, `pointer scroll <dy> <dx>` (dy first, positive down).
+POINTER_ACTIONS = ("move", "click", "scroll")
+POINTER_BUTTONS = ("left", "right", "middle")
+SCROLL_DIRECTIONS = ("up", "down")
+MAX_POINTER_MOVE_PX = 4000
+POINTER_MOVE_STEPS = 12  # S1: a move glides in short relative steps instead of jumping
+MAX_SCROLL_AMOUNT = 10
+DEFAULT_SCROLL_AMOUNT = 3
+POINTER_SCROLL_UNIT = 15  # one wheel notch
+_POINTER_FIELDS = {"move": {"dx", "dy"}, "click": {"button"}, "scroll": {"direction", "amount"}}
+
+
+def _bounded_int(req: Mapping[str, object], key: str, default: int, lo: int, hi: int) -> int:
+    value = req.get(key, default)
+    if isinstance(value, bool) or not isinstance(value, int) or not lo <= value <= hi:
+        raise ValueError(f"{key} debe ser un entero entre {lo} y {hi}")
+    return value
+
+
+def pointer_argvs(req: Mapping[str, object]) -> list[list[str]]:
+    """A pointer request -> its fixed wlrctl argvs (a move: one per step). ValueError otherwise."""
+    action = req.get("action") if isinstance(req, Mapping) else None
+    if not isinstance(action, str) or action not in _POINTER_FIELDS:
+        raise ValueError("action debe ser una de: " + ", ".join(POINTER_ACTIONS))
+    extra = set(req) - _POINTER_FIELDS[action] - {"op", "action"}
+    if extra:
+        raise ValueError(f"{action} no acepta: " + ", ".join(sorted(str(k)[:20] for k in extra)[:5]))
+    if action == "move":
+        dx = _bounded_int(req, "dx", 0, -MAX_POINTER_MOVE_PX, MAX_POINTER_MOVE_PX)
+        dy = _bounded_int(req, "dy", 0, -MAX_POINTER_MOVE_PX, MAX_POINTER_MOVE_PX)
+        n = min(POINTER_MOVE_STEPS, max(abs(dx), abs(dy)))
+        if n == 0:
+            raise ValueError("move necesita dx o dy distinto de 0")
+        # Floor-divided cumulative positions: the steps add up exactly to (dx, dy), and the
+        # longer axis moves at least one pixel on every step.
+        return [["wlrctl", "pointer", "move", str(dx * (i + 1) // n - dx * i // n),
+                 str(dy * (i + 1) // n - dy * i // n)] for i in range(n)]
+    if action == "click":
+        button = req.get("button", "left")
+        if not isinstance(button, str) or button not in POINTER_BUTTONS:
+            raise ValueError("button debe ser uno de: " + ", ".join(POINTER_BUTTONS))
+        return [["wlrctl", "pointer", "click", button]]
+    direction = req.get("direction")
+    if not isinstance(direction, str) or direction not in SCROLL_DIRECTIONS:
+        raise ValueError("direction debe ser una de: " + ", ".join(SCROLL_DIRECTIONS))
+    amount = _bounded_int(req, "amount", DEFAULT_SCROLL_AMOUNT, 1, MAX_SCROLL_AMOUNT)
+    dy = amount * POINTER_SCROLL_UNIT * (1 if direction == "down" else -1)
+    return [["wlrctl", "pointer", "scroll", str(dy), "0"]]
 
 
 # --- rate limit ----------------------------------------------------------------------------

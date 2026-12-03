@@ -1,7 +1,7 @@
 # jarvis-input — the only process that touches the screen (S13)
 
 `jarvis-input` is a small Python 3 service (standard library only, `asyncio`). It is the
-**only** process that runs `wtype`, `grim`, `niri msg` and `xdg-mime`, and that launches apps
+**only** process that runs `wtype`, `wlrctl`, `grim`, `niri msg` and `xdg-mime`, and that launches apps
 (S15: it execs the checked `Exec` itself; no `gtk-launch`, no generic `xdg-open`). The
 Gentle Dot daemon is sandboxed away from Wayland and asks this helper over a Unix socket; the
 Jarvis TUI and `jarvis-stop` grant, revoke and confirm over a second socket the daemon cannot
@@ -64,6 +64,9 @@ All agent requests share a rate limit of **10 per second** (sliding window).
 | `{"op":"windows"}` (S14) | yes | `{"ok":true,"windows":[{"id":11,"app_id":"…","title":"…","focused":false}]}` |
 | `{"op":"focus","window_id":11}` (S14) | yes | `{"ok":true}` |
 | `{"op":"media","action":"volume_up"}` (T15) | no | `{"ok":true}` |
+| `{"op":"pointer","action":"move","dx":300,"dy":-120}` (D20 c) | yes | `{"ok":true}` |
+| `{"op":"pointer","action":"click","button":"left"}` (D20 c) | yes | `{"ok":true}` |
+| `{"op":"pointer","action":"scroll","direction":"down","amount":3}` (D20 c) | yes | `{"ok":true}` |
 
 * `open` (S15; see [`open` hardening](#open-hardening-s15)): exactly one of `app` or `url`.
   `app` matches `[A-Za-z0-9][A-Za-z0-9._-]{0,254}`; `url` must be `http://` or `https://` with a
@@ -159,7 +162,7 @@ everything else as `-k`: key names, or `0x…` keysyms for text, so argv has no 
   are only logged. The response echoes `window_id`. Without `window_id` nothing changes. Agent
   flow for typing: `apps` + `open` (or `windows`), then `type`/`key` with `window_id`; `focus`
   only to bring a window forward for the user.
-* `windows`, `focus`, `type`, `key` and `screenshot` run one at a time (an action lock).
+* `windows`, `focus`, `type`, `key`, `screenshot` and `pointer` run one at a time (an action lock).
 * `media` (T15): `action` is one of a closed set, each with a fixed argv (no caller text reaches it):
   `play_pause`/`next`/`previous` → `playerctl play-pause|next|previous` (the active player);
   `volume_up` → `wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+` (capped at 100%),
@@ -173,6 +176,33 @@ everything else as `-k`: key names, or `0x…` keysyms for text, so argv has no 
   the helper's `PATH` ("Falta … Pídele al usuario que lo instale"); `playerctl` exiting non-zero
   ("No hay ningún reproductor activo…", e.g. no player running); `wpctl` exiting non-zero.
   Timeout 3 s.
+* `pointer` (T15, stage c of D20): the cursor through `wlrctl` (wlr-virtual-pointer), fixed argvs
+  only, built by `checks.pointer_argvs`; any other field, type or value is refused.
+  `move`: `dx`/`dy` integers in ±4000 (missing = 0, not both 0), split into at most 12 relative
+  steps `wlrctl pointer move <dx> <dy>` that add up exactly to the displacement, 15 ms apart, so
+  the pointer glides in well under a second. `click`: `button` `left` (default), `right` or
+  `middle` → `wlrctl pointer click <button>`. `scroll`: `direction` `up`/`down`, `amount` 1–10
+  wheel steps (default 3) → `wlrctl pointer scroll <±amount·15> 0` (dy first, positive = down).
+  Needs the permission; action lock, rate limit, and the permission re-checked before every
+  `wlrctl` run (revoke kills a running one). Before every click the focused window gets the
+  keyboard blocklist (`blocked_reason`, terminals included) and no focused or a blocked window =
+  refused: with niri's `focus-follows-mouse` the focused window is the one under the pointer.
+  No confirmation (D23), except S5 of `odd/tasks/pc-cursor.md`: after a `type` into a window,
+  a `key` that types or pastes, or a middle click (it pastes the primary selection; L11), with
+  no Enter after it in that window (a `key` whose last Enter has nothing typed or pasted after
+  it, or a text ending in a newline), every click, on any window (L10), asks first with the
+  D23 prompt and timeout (a click could send the typed text), naming the windows with unsent
+  text, and, once allowed, re-reads the focus and clicks only if it is the same window and not
+  blocklisted. A key types unless it is pressed with ctrl/alt/logo (a command; the pastes
+  `ctrl+v`, `ctrl+shift+v` and `shift+Insert` do count) or is a non-typing key (arrows,
+  Home/End, Page_Up/Down, Insert, BackSpace, Delete, Escape, Tab, F1-F35, Menu, Print, Pause,
+  the locks, modifier keysyms, XF86 keys; `checks._NON_TYPING_KEYS`); `altgr` combos type. A
+  cut or failed text counts as pending too; non-typing keys change nothing; a bare Enter (no modifier; Shift+Enter is a new line) clears its
+  own window. A confirmed click clears every window once `wlrctl` clicked (exit 0; if it fails
+  the marks stay; a refused one changes nothing, so the next click asks again); revoke and expiry clear every
+  window, and an action cut by a revoke marks nothing. The helper has no notion of the agent's
+  turn, so the pending text lasts the grant. With no unsent text, clicks never ask. `wlrctl` not on `PATH` = "Falta wlrctl … Pídele al usuario que lo
+  instale". Timeout 3 s per run.
 
 ### `$XDG_RUNTIME_DIR/jarvis-control/control.sock` (TUI and `jarvis-stop` only)
 
@@ -187,7 +217,7 @@ everything else as `-k`: key names, or `0x…` keysyms for text, so argv has no 
 * `grant`: `minutes` defaults to 30, must be a positive number, and is **capped at 30**.
   A new grant replaces the old one. The permission is checked on every agent request and a
   timer also expires it on time.
-* `revoke` (and expiry): clears the permission, **kills running `wtype`/`grim` children**
+* `revoke` (and expiry): clears the permission, **kills running `wtype`/`grim`/`wlrctl` children**
   (that request answers with an error) and denies every pending confirmation. The permission is
   also re-checked right before every `wtype` run (each run of a long text) and before `grim`, so
   a revoke during the focus settle or between runs stops the action with the "apagado" error;
@@ -300,7 +330,7 @@ python3 -m unittest discover -s tests        # or: <host venv>/bin/python -m pyt
 ```
 
 The tests run the helper in-process on a temp `XDG_RUNTIME_DIR` with fake `wtype`, `grim`,
-`niri`, `xdg-mime`, `playerctl` and `wpctl` scripts first on `PATH` that record their argv; `open` tests use a fake
+`niri`, `xdg-mime`, `playerctl`, `wpctl` and `wlrctl` scripts first on `PATH` that record their argv; `open` tests use a fake
 `$HOME` and a fake fixed `PATH` with fake apps. `test_launch.py` checks the `open` rules on temp
 dirs without running anything. No real Wayland tool or app runs. `test_main.py` starts `python3 -m jarvis_input` with `PATH=/nonexistent`.
 `test_e2e.py` covers the pure parts of the desktop E2E runner below (it starts nothing).

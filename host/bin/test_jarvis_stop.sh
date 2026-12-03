@@ -99,12 +99,14 @@ check "starts with #!/bin/bash, not env (env would look bash up on the caller's 
 check "documents the niri bind with the absolute path" 'grep -qF "spawn \"/home/<user>/.local/bin/jarvis-stop\"" "${STOP_REAL}"'
 check "the test copy only adds the stub directory" '[[ "$(diff "${STOP_REAL}" "${STOP}" | grep -c "^[<>]")" == 2 ]]'
 
-# 1. Helper and daemon down: says so, still checks wtype, exit 0.
+# 1. Helper and daemon down: says so, still checks wtype and wlrctl, exit 0.
 stop
 check "all down: exit 0" '[[ ${RC} -eq 0 ]]'
 check "all down: says jarvis-input is not running" 'grep -qF "jarvis-input no está corriendo" <<<"${OUT}"'
 check "all down: says abort was not sent" 'grep -qF "daemon no disponible" <<<"${OUT}"'
 check "runs pkill -x wtype as backup" 'grep -qxF -- "-x wtype" "${SANDBOX}/pkill.calls"'
+check "runs pkill -x wlrctl as backup" 'grep -qxF -- "-x wlrctl" "${SANDBOX}/pkill.calls"'
+check "says neither wtype nor wlrctl was running" 'grep -qF "no había wtype corriendo" <<<"${OUT}" && grep -qF "no había wlrctl corriendo" <<<"${OUT}"'
 
 # 2. Stale socket path (nobody listening): same as down.
 python3 -I -c 'import socket,sys; s=socket.socket(socket.AF_UNIX); s.bind(sys.argv[1])' "${CONTROL_SOCK}"
