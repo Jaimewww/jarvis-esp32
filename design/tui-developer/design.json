@@ -1,0 +1,49 @@
+{
+  "title": "Jarvis TUI: developer version",
+  "brief": "Developer version of the Jarvis host TUI (Textual, 140x40), starting from 03 Voice first: for the two programmers tuning latency and debugging the voice pipeline (device > stt > route > agent > tts) and preparing the live demo. Live stage, per-stage and total time against the lane target (fast 1.5 s, chat 4 s), over-target and failed turns findable at a glance, device health, both connections, agent state, with the typed conversation and PC actions as secondary context (S2).",
+  "feature": "odd/tasks/s2-track.md",
+  "artboards": [
+    {
+      "file": "01-pipeline.html",
+      "title": "Pipeline",
+      "tradeoff": "Closest to 03 and easiest to adopt; stage detail stays numeric, not visual",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "02-waterfall.html",
+      "title": "Waterfall",
+      "tradeoff": "Shows where each turn spends its time at a glance; per-turn text moves to the detail strip",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "03-inspector.html",
+      "title": "Inspector",
+      "tradeoff": "Deepest debugging of one turn with its raw events; comparing turns needs the selection",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "04-dashboard.html",
+      "title": "Dashboard",
+      "tradeoff": "Health of the demo in one look; conversation and stage detail get the least room",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "05-event-log.html",
+      "title": "Event log",
+      "tradeoff": "Exactly what arrived and in what order; per-turn timing must be read from the rail",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "06-pipeline-refined.html",
+      "title": "Pipeline refined",
+      "tradeoff": "01 on one shared grid, quickest to scan; stage detail still numeric, not visual",
+      "width": 1440,
+      "height": 900
+    }
+  ]
+}

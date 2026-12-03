@@ -1,0 +1,317 @@
+/* Theme editorial-guide — EXPERIMENT (authorized by the user, 2026-11-18).
+   The skill's `editorial` deck theme (magazine page: C059 + Inter, ink rules,
+   one red accent on warm paper) adapted to an A4 portrait study guide.
+   Self-contained: it does not need deck-base.css or metro.css.
+
+   Category color is meaning. Four categories, no fifth accent:
+     --sis  Sistema       how Jarvis is built and what talks to what
+     --con  Conceptos     general ideas explained from zero
+     --mio  Mi trabajo    the reader's track (S2): host/ and gentle_dot.py
+     --her  Herramientas  programs and workflow the reader uses
+   The editorial red (#C8102E) is kept for "Mi trabajo", the reader's own part.
+
+   Component styles below are adapted from the skill's components (named in each
+   block) to the A4 canvas and these tokens. Font URLs are relative to this file. */
+
+@font-face { font-family: "C059"; src: url(../assets/fonts/c059-400.woff2) format("woff2"); font-weight: 400; font-style: normal; font-display: block; }
+@font-face { font-family: "C059"; src: url(../assets/fonts/c059-700.woff2) format("woff2"); font-weight: 700; font-style: normal; font-display: block; }
+@font-face { font-family: "C059"; src: url(../assets/fonts/c059-400-italic.woff2) format("woff2"); font-weight: 400; font-style: italic; font-display: block; }
+@font-face { font-family: "Inter"; src: url(../assets/fonts/inter-400.woff2) format("woff2"); font-weight: 400; font-style: normal; font-display: block; }
+@font-face { font-family: "Inter"; src: url(../assets/fonts/inter-600.woff2) format("woff2"); font-weight: 600; font-style: normal; font-display: block; }
+@font-face { font-family: "IBM Plex Mono"; src: url(../assets/fonts/ibm-plex-mono-400.woff2) format("woff2"); font-weight: 400; font-display: block; }
+@font-face { font-family: "IBM Plex Mono"; src: url(../assets/fonts/ibm-plex-mono-600.woff2) format("woff2"); font-weight: 600; font-display: block; }
+
+:root {
+  --bg: #F7F3EC; --sheet: #FFFDF8; --fg: #141414; --muted: #6E665B; --rule: #D8CFBF; --tint: #EFE8DC;
+  --sis: #1D4E89; --con: #8A5A1C; --mio: #C8102E; --her: #2E6B4E;
+  --display: "C059", Georgia, serif; --body: "Inter", system-ui, sans-serif; --mono: "IBM Plex Mono", monospace;
+}
+
+/* ---------- page chrome ---------- */
+@page { size: 210mm 297mm; margin: 0; } /* A4 portrait */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 10.5pt; line-height: 1.42; }
+body { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+a { color: inherit; text-decoration: none; }
+p { font-size: 10.5pt; }
+b, strong { font-weight: 600; }
+code { font-family: var(--mono); font-size: .9em; background: var(--tint); padding: 0 .8mm; border-radius: .6mm; }
+
+.page { width: 210mm; height: 297mm; position: relative; overflow: hidden; padding: 0 17mm; border-top: 3.2mm solid var(--fg);
+  page-break-after: always; break-after: page; display: flex; flex-direction: column; }
+.page:last-child { page-break-after: auto; break-after: auto; }
+.mast { display: flex; justify-content: space-between; align-items: baseline; padding: 6mm 0 1.8mm; border-bottom: 0.5mm solid var(--fg); }
+.kicker { font-family: var(--body); font-weight: 600; font-size: 7.6pt; letter-spacing: .26em; text-transform: uppercase; color: var(--muted); }
+.mast .kicker .cat { color: var(--c, var(--fg)); }
+.mast .folio { font-family: var(--display); font-style: italic; font-size: 9pt; color: var(--muted); }
+.head { padding: 5mm 0 4mm; }
+.head h2 { font-family: var(--display); font-weight: 700; font-size: 29pt; line-height: 1.02; letter-spacing: -0.012em; max-width: 165mm; }
+.head h2 em { font-style: italic; font-weight: 400; color: var(--c, var(--mio)); }
+.head .lead { font-family: var(--display); font-style: italic; font-size: 12.5pt; line-height: 1.32; color: #3B362F; margin-top: 2.6mm; max-width: 160mm; }
+.body { flex: 1; display: flex; flex-direction: column; gap: 4.5mm; min-height: 0; }
+.foot { position: absolute; left: 17mm; right: 17mm; bottom: 7mm; display: flex; justify-content: space-between; align-items: center;
+  font-family: var(--body); font-size: 7.2pt; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); border-top: 0.3mm solid var(--fg); padding-top: 1.6mm; }
+.foot nav a { margin-left: 5mm; color: var(--fg); }
+.foot nav a::before { content: "→ "; color: var(--muted); }
+
+/* category helpers: --c is the category of the element or the page */
+.c-sis { --c: var(--sis); } .c-con { --c: var(--con); } .c-mio { --c: var(--mio); } .c-her { --c: var(--her); }
+.fg { color: var(--c); }
+.tag { display: inline-block; font-family: var(--body); font-weight: 600; font-size: 7pt; letter-spacing: .14em; text-transform: uppercase;
+  color: #fff; background: var(--c, var(--fg)); padding: .5mm 1.6mm; border-radius: .5mm; vertical-align: .4mm; }
+.tip { display: inline-block; font-family: var(--body); font-weight: 600; font-size: 6.6pt; letter-spacing: .14em; color: var(--muted);
+  border: 0.25mm solid var(--muted); padding: 0 1.1mm; border-radius: .5mm; vertical-align: .6mm; margin-left: .8mm; }
+.warn { display: inline-block; font-family: var(--body); font-weight: 600; font-size: 7pt; letter-spacing: .12em; text-transform: uppercase;
+  color: var(--mio); border: 0.3mm solid var(--mio); padding: .2mm 1.4mm; border-radius: .5mm; }
+.see { font-family: var(--body); font-weight: 600; font-size: 8pt; color: var(--c, var(--fg)); border-bottom: 0.25mm solid currentColor; }
+.lbl { font-family: var(--body); font-weight: 600; font-size: 7.6pt; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+.cols-2 { column-count: 2; column-gap: 8mm; column-rule: 0.25mm solid var(--rule); }
+.cols-2 p + p { margin-top: 2mm; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; }
+.rule-box { border-top: 0.5mm solid var(--fg); border-bottom: 0.25mm solid var(--fg); padding: 2.6mm 0; }
+.rule-box h3 { font-family: var(--display); font-size: 13.5pt; margin-bottom: 1mm; }
+.pull { font-family: var(--display); font-style: italic; font-size: 14pt; line-height: 1.28; border-left: 1.2mm solid var(--c, var(--mio)); padding-left: 4mm; }
+.ready { display: grid; grid-template-columns: 30mm 1fr; gap: 4mm; align-items: baseline; border-top: 0.5mm solid var(--mio); padding-top: 2.4mm; }
+.ready .lbl { color: var(--mio); }
+
+/* ---------- cover (component: cover, guide variant) ---------- */
+.page.cover { background: var(--fg); color: var(--bg); border-top: 0; padding: 0; }
+.cover .band { padding: 14mm 17mm 0; }
+.cover .kicker { color: #B9AF9F; }
+.cover .issue { display: flex; justify-content: space-between; border-bottom: 0.4mm solid #F7F3EC55; padding-bottom: 2mm; }
+.cover h1 { font-family: var(--display); font-weight: 700; font-size: 60pt; line-height: .96; letter-spacing: -0.02em; margin-top: 62mm; }
+.cover h1 em { font-style: italic; font-weight: 400; color: #FF4A5E; }
+.cover .lead { font-family: var(--display); font-style: italic; font-size: 15pt; line-height: 1.3; color: #E7E0D3; max-width: 140mm; margin-top: 8mm; }
+.cover .for { position: absolute; left: 17mm; right: 17mm; bottom: 16mm; display: grid; grid-template-columns: repeat(3, 1fr); gap: 7mm;
+  border-top: 0.4mm solid #F7F3EC88; padding-top: 4mm; }
+.cover .for p { color: #E7E0D3; }
+.cover .for .lbl { color: #B9AF9F; display: block; margin-bottom: 1.4mm; }
+.cover .legend { display: flex; gap: 6mm; margin-top: 14mm; }
+.cover .legend span { font-family: var(--body); font-weight: 600; font-size: 8pt; letter-spacing: .16em; text-transform: uppercase; color: #F7F3EC;
+  border-top: 1.4mm solid var(--c); padding-top: 1.6mm; min-width: 30mm; }
+
+/* ---------- contents (job of component metro-index, drawn as a magazine contents page) ---------- */
+.toc { display: grid; grid-template-columns: 1fr 1fr; gap: 0 9mm; }
+.toc-group { break-inside: avoid; margin-bottom: 4mm; }
+.toc-group > .lbl { display: block; color: var(--c); border-bottom: 0.5mm solid var(--c); padding-bottom: 1mm; margin-bottom: 1mm; }
+.toc a { display: grid; grid-template-columns: 12mm 1fr; gap: 2mm; padding: 1.5mm 0; border-bottom: 0.25mm solid var(--rule); }
+.toc .n { font-family: var(--display); font-weight: 700; font-size: 17pt; line-height: 1; color: var(--c); }
+.toc .t { font-family: var(--display); font-weight: 700; font-size: 11.5pt; line-height: 1.15; }
+.toc .d { display: block; font-size: 9pt; color: var(--muted); line-height: 1.3; margin-top: .4mm; }
+.howread { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4mm; }
+.howread div { border-top: 1.4mm solid var(--c); padding-top: 1.6mm; }
+.howread b { display: block; font-family: var(--display); font-size: 12pt; }
+.howread span { font-size: 9pt; color: var(--muted); line-height: 1.3; display: block; }
+
+/* ---------- diagrams (pipeline-flow, deck-case-map, sheet-frame) ---------- */
+.dg { width: 100%; height: auto; display: block; }
+.dg text { font-family: var(--body); font-size: 8.4pt; fill: var(--fg); }
+.dg .t-big { font-family: var(--display); font-weight: 700; font-size: 12pt; }
+.dg .t-mono { font-family: var(--mono); font-size: 7.6pt; }
+.dg .t-mut { fill: var(--muted); }
+.dg .t-w { fill: #fff; }
+.dg .t-b { font-weight: 600; }
+.dg .box { fill: var(--sheet); stroke: var(--fg); stroke-width: .6; }
+.dg .ln { stroke: var(--fg); stroke-width: .9; fill: none; }
+.dg .ln-d { stroke: var(--muted); stroke-width: .8; fill: none; stroke-dasharray: 3 2; }
+.legend-row { display: flex; gap: 7mm; flex-wrap: wrap; font-size: 9pt; color: var(--muted); }
+.legend-row span::before { content: ""; display: inline-block; width: 4mm; height: 2.2mm; background: var(--c); margin-right: 1.6mm; vertical-align: .1mm; }
+
+/* pipeline-flow: numbered captions under the system figure */
+.stages { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5mm; }
+.stage { border-top: 1.2mm solid var(--c); padding-top: 2mm; }
+.stage h3 { font-family: var(--display); font-size: 13pt; line-height: 1.1; margin-bottom: 1mm; }
+.stage .who { display: block; font-size: 8.4pt; color: var(--muted); margin-bottom: 1mm; }
+.stage p { line-height: 1.36; }
+
+/* ---------- rail-timeline ---------- */
+.rail { position: relative; padding-left: 30mm; }
+.rail::before { content: ""; position: absolute; left: 22mm; top: 2mm; bottom: 2mm; width: 0.8mm; background: var(--fg); }
+.node { position: relative; padding: 0 0 3.6mm; }
+.node .pt { position: absolute; left: -10.4mm; top: 1mm; width: 3.6mm; height: 3.6mm; border-radius: 50%; background: var(--bg); border: 0.8mm solid var(--c); }
+.node .st { position: absolute; left: -30mm; top: .6mm; width: 17mm; text-align: right; font-family: var(--mono); font-weight: 600; font-size: 8pt; color: var(--c); }
+.node h3 { font-family: var(--display); font-size: 13pt; line-height: 1.15; }
+.node p { margin-top: .6mm; }
+.node .tui { display: block; margin-top: 1mm; font-size: 9pt; color: var(--mio); }
+.node .tui::before { content: "La TUI ve · "; font-weight: 600; }
+.node .now { display: block; margin-top: .6mm; font-size: 9pt; color: var(--muted); }
+
+/* ---------- concept-card (editorial: no boxes, ruled columns) ---------- */
+.cards { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm 8mm; }
+.card { border-top: 0.6mm solid var(--c); padding-top: 2.4mm; display: flex; flex-direction: column; gap: 1.8mm; }
+.card h3 { font-family: var(--display); font-size: 17pt; line-height: 1.05; }
+.card .what { font-size: 10.5pt; }
+.card .like { font-size: 10.5pt; padding-left: 3mm; border-left: 0.8mm solid var(--rule); }
+.card .like::before { content: "En tu máquina: "; font-weight: 600; }
+.card .trap { font-size: 10.5pt; background: var(--tint); padding: 1.6mm 2.4mm; }
+.card .trap::before { content: "Ojo · "; font-weight: 600; color: var(--c); }
+.term { background: var(--fg); color: #EDE6D8; font-family: var(--mono); font-size: 8.4pt; line-height: 1.5; padding: 2.2mm 3mm; white-space: pre; overflow: hidden; }
+.term .p { color: #F2B84B; }
+.term .hl { color: #8FE0C8; }
+.term .cm { color: #9C9385; }
+
+/* ---------- vs-pair ---------- */
+.vs { display: grid; grid-template-columns: 1fr 16mm 1fr; align-items: stretch; }
+.vs .side { border-top: 0.6mm solid var(--c); padding-top: 2.4mm; }
+.vs .side h3 { font-family: var(--display); font-size: 17pt; line-height: 1.05; margin-bottom: 1.4mm; }
+.vs .x { display: grid; place-items: center; font-family: var(--display); font-style: italic; font-size: 11pt; color: var(--muted); white-space: nowrap; }
+.vs .k { margin-top: 1.4mm; font-size: 9pt; color: var(--muted); }
+.vs .rule-line { grid-column: 1 / -1; margin-top: 3mm; font-weight: 600; border-left: 1.2mm solid var(--c); padding: .6mm 0 .6mm 3mm; }
+.mini { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6mm; }
+.mini > div { border-top: 0.5mm solid var(--c); padding-top: 2mm; }
+.mini h3 { font-family: var(--display); font-size: 14pt; margin-bottom: 1mm; }
+.mini .term { margin-top: 1.6mm; white-space: pre-wrap; }
+
+/* ---------- deck-compare (table) ---------- */
+.cmp { width: 100%; border-collapse: collapse; }
+.cmp th { text-align: left; font-family: var(--body); font-weight: 600; font-size: 7.6pt; letter-spacing: .16em; text-transform: uppercase; color: var(--muted);
+  border-bottom: 0.5mm solid var(--fg); padding: 1.6mm 2mm 1.6mm 0; vertical-align: bottom; }
+.cmp td { font-size: 10.5pt; line-height: 1.38; border-bottom: 0.25mm solid var(--rule); padding: 3mm 3mm 3mm 0; vertical-align: top; }
+.cmp td:first-child { font-family: var(--display); font-weight: 700; font-size: 13pt; color: var(--c); white-space: nowrap; }
+.cmp td .big { display: block; font-family: var(--display); font-weight: 700; font-size: 20pt; line-height: 1; }
+.cmp td .sm { display: block; font-size: 8.6pt; color: var(--muted); margin-top: .6mm; }
+.why { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6mm; counter-reset: why; }
+.why div { counter-increment: why; }
+.why div::before { content: counter(why); display: block; font-family: var(--display); font-weight: 700; font-size: 24pt; line-height: 1; color: var(--sis); margin-bottom: 1mm; }
+
+/* ---------- deck-case-map: who promises what to whom ---------- */
+.promises { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4mm 8mm; }
+.promise { display: grid; grid-template-columns: 13mm 1fr; gap: 3mm; border-top: 0.5mm solid var(--fg); padding-top: 2mm; }
+.promise .cn { font-family: var(--display); font-weight: 700; font-size: 20pt; line-height: 1; color: var(--c); }
+.promise h3 { font-family: var(--display); font-size: 12.5pt; line-height: 1.15; }
+.promise .you { display: block; margin-top: 1mm; font-size: 9pt; font-weight: 600; color: var(--mio); }
+.promise .notyou { display: block; margin-top: 1mm; font-size: 9pt; color: var(--muted); }
+
+/* ---------- field-bar: the repository as a row of folders split by owner ---------- */
+.fbar { display: grid; grid-template-columns: 1.1fr 2.2fr .8fr 2fr 1.3fr; border: 0.5mm solid var(--fg); }
+.fbar > div { padding: 2.6mm 2.4mm; border-right: 0.3mm solid var(--fg); min-height: 38mm; position: relative; }
+.fbar > div:last-child { border-right: 0; }
+.fbar .fn { font-family: var(--mono); font-weight: 600; font-size: 9.6pt; display: block; }
+.fbar .ow { display: block; font-size: 9pt; line-height: 1.3; margin-top: 1mm; }
+.fbar .s1 { background: repeating-linear-gradient(135deg, #E4DCCD 0 1.2mm, #EFE8DC 1.2mm 2.4mm); }
+.fbar .s2 { background: var(--mio); color: #fff; }
+.fbar .sh { background: var(--sheet); }
+.fbar .na { background: var(--bg); color: var(--muted); }
+.fbar .carve { position: absolute; left: 2.2mm; right: 2.2mm; bottom: 2.2mm; background: var(--mio); color: #fff; padding: 1mm 1.6mm; font-family: var(--mono); font-size: 7.6pt; }
+.split { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
+.split > div { padding: 3mm 5mm 3mm 0; }
+.split > div + div { padding: 3mm 0 3mm 5mm; border-left: 0.5mm solid var(--fg); }
+.split h3 { font-family: var(--display); font-size: 15pt; line-height: 1.1; margin-bottom: 1.4mm; }
+.split ul { list-style: none; }
+.split li { padding: 1.1mm 0; border-bottom: 0.25mm solid var(--rule); font-size: 10.5pt; }
+.qs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6mm; counter-reset: q; }
+.qs > div { counter-increment: q; border-top: 0.6mm solid var(--mio); padding-top: 2mm; }
+.qs > div::before { content: counter(q); font-family: var(--display); font-weight: 700; font-size: 30pt; line-height: 1; color: var(--mio); display: block; margin-bottom: 1mm; }
+.qs h3 { font-family: var(--display); font-size: 12.5pt; line-height: 1.15; margin-bottom: 1mm; }
+
+/* ---------- series header for P1..P4 ---------- */
+.series { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 3mm; }
+.series a { font-family: var(--body); font-weight: 600; font-size: 8pt; letter-spacing: .12em; text-transform: uppercase; color: var(--muted);
+  border-top: 0.6mm solid var(--rule); padding-top: 1.2mm; }
+.series a.on { color: var(--mio); border-top: 1.6mm solid var(--mio); padding-top: .6mm; }
+
+/* ---------- deck-annotated-code ---------- */
+.anno { display: grid; grid-template-columns: 1.25fr 1fr; gap: 6mm; align-items: start; }
+.code { background: var(--fg); color: #EDE6D8; font-family: var(--mono); font-size: 7.8pt; line-height: 1.42; padding: 2.6mm 3mm; counter-reset: ln; }
+.code > span { display: block; white-space: pre; counter-increment: ln; }
+.code > span::before { content: counter(ln); display: inline-block; width: 5mm; color: #7B7468; }
+.code .hl { background: #3A2A2C; box-shadow: inset 0.8mm 0 0 var(--mio); }
+.code .k { color: #F2B84B; } .code .s { color: #8FE0C8; } .code .cm { color: #9C9385; }
+.notes-col ol { list-style: none; counter-reset: an; }
+.notes-col li { counter-increment: an; display: grid; grid-template-columns: 7mm 1fr; gap: 1mm; padding: 1.6mm 0; border-bottom: 0.25mm solid var(--rule); font-size: 10.5pt; line-height: 1.35; }
+.notes-col li::before { content: counter(an); font-family: var(--display); font-weight: 700; font-size: 14pt; line-height: 1; color: var(--mio); }
+.code .mk { display: inline-block; min-width: 3.6mm; padding: 0 .6mm; margin-left: 1.6mm; background: var(--mio); color: #fff; font-family: var(--body); font-weight: 600; font-size: 6.8pt; text-align: center; border-radius: .4mm; }
+
+/* ---------- figure-full: TUI sketch ---------- */
+.screen { background: #101113; color: #D9D4C8; font-family: var(--mono); font-size: 8pt; line-height: 1.45; border: 0.5mm solid var(--fg); }
+.screen .row { padding: .8mm 2.4mm; border-bottom: 0.25mm solid #2C2E33; white-space: pre; }
+.screen .bar { background: #24262B; }
+.screen .new { outline: 0.6mm dashed var(--mio); outline-offset: -0.6mm; }
+.screen .bodyw { display: grid; grid-template-columns: 3fr 2fr; height: 47mm; }
+.screen .bodyw > div { padding: 1.6mm 2.4mm; white-space: pre; overflow: hidden; }
+.screen .bodyw > div + div { border-left: 0.25mm solid #2C2E33; }
+.screen .g { color: #7FD08A; } .screen .y { color: #E8C35A; } .screen .c { color: #6FC7E0; } .screen .d { color: #8A867D; } .screen .r { color: #FF6B7A; }
+.callouts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3mm 6mm; }
+.callouts div { font-size: 9.6pt; line-height: 1.35; border-top: 0.4mm solid var(--fg); padding-top: 1.4mm; }
+.callouts code { font-size: 8.4pt; }
+.callouts b { display: block; font-family: var(--display); font-size: 11.5pt; }
+.fig-cap { font-family: var(--display); font-style: italic; font-size: 10pt; color: var(--muted); margin-top: 1.4mm; }
+
+/* ---------- terminal-block ---------- */
+.cmd { display: grid; grid-template-columns: 1.15fr 1fr; gap: 5mm; align-items: start; }
+.cmd h3 { font-family: var(--display); font-size: 13pt; line-height: 1.15; margin-bottom: 1mm; }
+.cmd .term { white-space: pre; }
+.cmd.stack { grid-template-columns: 1fr; gap: 2.4mm; }
+.cover code { background: #2C2C2C; color: #F7F3EC; }
+.sketch { border: 0.6mm dashed var(--mio); padding: 2mm; position: relative; }
+.sketch > .warn { position: absolute; top: -2.6mm; left: 3mm; background: var(--bg); }
+
+/* ---------- sheet-frame: sequence diagram on a drawing sheet ---------- */
+.sheet { background: var(--sheet); border: 0.5mm solid var(--fg); }
+.sheet-title { display: grid; grid-template-columns: 1fr 34mm 30mm; border-top: 0.5mm solid var(--fg); }
+.sheet-title > div { padding: 1.4mm 2.4mm; border-right: 0.3mm solid var(--fg); font-size: 8.4pt; }
+.sheet-title > div:last-child { border-right: 0; }
+.sheet-title .lbl { display: block; font-size: 6.6pt; }
+.iface { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5mm; }
+.iface > div { border-top: 0.5mm solid var(--c); padding-top: 1.8mm; }
+.iface h3 { font-family: var(--display); font-size: 12.5pt; line-height: 1.15; margin-bottom: 1mm; }
+
+/* ---------- icon-row (A4) ---------- */
+.icon-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6mm 6mm; }
+.tool { display: flex; flex-direction: column; gap: 1.4mm; border-top: 0.5mm solid var(--fg); padding-top: 2.4mm; }
+.tool .icon { width: 8mm; height: 8mm; padding: 2.4mm; box-sizing: content-box; background: color-mix(in srgb, var(--her) 13%, transparent);
+  fill: none; stroke: var(--her); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.tool h3 { font-family: var(--display); font-size: 14pt; line-height: 1.05; }
+.tool .use { font-size: 9.6pt; line-height: 1.35; }
+.tool .where { font-size: 8.4pt; color: var(--muted); }
+.tool .term { font-size: 7.4pt; padding: 1.4mm 2mm; white-space: pre-wrap; margin-top: auto; }
+
+/* ---------- stair-steps (Git flow) ---------- */
+.stairs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2.4mm; align-items: end; height: 108mm; }
+.stair { background: var(--sheet); border: 0.4mm solid var(--fg); border-top: 1.6mm solid var(--her); padding: 2.2mm 2.2mm; display: flex; flex-direction: column; gap: 1.2mm; }
+.stair .n { font-family: var(--display); font-weight: 700; font-size: 22pt; line-height: 1; color: var(--her); }
+.stair h3 { font-family: var(--display); font-size: 11.5pt; line-height: 1.1; }
+.stair .d { font-size: 8.8pt; line-height: 1.32; }
+.stair .term { font-size: 6.8pt; padding: 1.2mm 1.6mm; white-space: pre-wrap; }
+.stair.mine { border-top-color: var(--mio); } .stair.mine .n { color: var(--mio); }
+.defs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5mm; }
+.defs div { border-top: 0.5mm solid var(--c); padding-top: 1.6mm; font-size: 9.6pt; line-height: 1.35; }
+.defs b { display: block; font-family: var(--display); font-size: 12pt; }
+
+/* ---------- bar-rows: risk level ---------- */
+.risks { display: flex; flex-direction: column; gap: 0; }
+.risk { display: grid; grid-template-columns: 30mm 1fr; gap: 5mm; padding: 2.6mm 0; border-bottom: 0.25mm solid var(--rule); }
+.risk:first-child { border-top: 0.5mm solid var(--fg); }
+.risk .lvl { font-family: var(--body); font-weight: 600; font-size: 8pt; letter-spacing: .12em; text-transform: uppercase; }
+.risk .track { height: 2.4mm; background: var(--tint); margin-top: 1.2mm; }
+.risk .fill { height: 100%; background: var(--mio); }
+.risk .lvl.med { color: #A3542A; } .risk .med .fill, .risk .track.med .fill { background: #D98A3A; }
+.risk .lvl.alto { color: var(--mio); }
+.risk .lvl.bajo { color: var(--muted); } .risk .track.bajo .fill { background: #A79C88; }
+.risk h3 { font-family: var(--display); font-size: 13pt; line-height: 1.15; }
+.risk p { margin-top: .8mm; }
+.risk .do { display: block; margin-top: 1mm; font-size: 9.4pt; color: var(--muted); }
+.risk .do::before { content: "Qué hacer · "; font-weight: 600; color: var(--fg); }
+
+/* ---------- quiz-linked ---------- */
+.quiz { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8mm; }
+.q p { font-family: var(--display); font-size: 12pt; line-height: 1.25; }
+.q .hint { display: block; margin-top: 1.2mm; font-size: 9.4pt; font-style: italic; color: var(--muted); }
+.q .hint::before { content: "Pista: "; font-style: normal; font-weight: 600; }
+.q { display: grid; grid-template-columns: 11mm 1fr; gap: 2mm; padding: 4mm 0; border-bottom: 0.25mm solid var(--rule); }
+.q .num { font-family: var(--display); font-weight: 700; font-size: 20pt; line-height: 1; color: var(--c); }
+.q .go { display: inline-block; margin-top: 1.2mm; font-family: var(--body); font-weight: 600; font-size: 8pt; letter-spacing: .1em; text-transform: uppercase; color: var(--c); }
+.spaced { display: grid; grid-template-columns: 34mm repeat(4, 1fr); gap: 0; border-top: 0.5mm solid var(--fg); border-bottom: 0.5mm solid var(--fg); }
+.spaced > div { padding: 2.2mm 2.4mm; border-left: 0.25mm solid var(--rule); font-size: 9.4pt; line-height: 1.3; }
+.spaced > div:first-child { border-left: 0; padding-left: 0; }
+.spaced b { display: block; font-family: var(--display); font-size: 15pt; line-height: 1.1; }
+
+/* ---------- recap + glossary ---------- */
+.gloss { column-count: 2; column-gap: 7mm; column-rule: 0.25mm solid var(--rule); }
+.gl { break-inside: avoid; display: grid; grid-template-columns: 1fr auto; gap: 0 2mm; padding: 1.3mm 0; border-bottom: 0.25mm solid var(--rule); }
+.gl b { font-family: var(--display); font-weight: 700; font-size: 11pt; color: var(--c); }
+.gl a { font-family: var(--body); font-weight: 600; font-size: 7.6pt; color: var(--muted); align-self: start; padding-top: .6mm; }
+.gl span { grid-column: 1 / -1; font-size: 10pt; line-height: 1.3; }
+.recap { list-style: none; counter-reset: rc; display: grid; grid-template-columns: 1fr 1fr; gap: 2mm 8mm; border-top: 0.5mm solid var(--fg); padding-top: 2.4mm; }
+.recap li { counter-increment: rc; display: grid; grid-template-columns: 8mm 1fr; font-size: 10.5pt; line-height: 1.35; }
+.recap li::before { content: counter(rc); font-family: var(--display); font-weight: 700; font-style: italic; font-size: 14pt; line-height: 1; color: var(--mio); }

@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="es" data-mode="guide">
+<head>
+<meta charset="utf-8">
+<title>Jarvis · Guía de la pista Agente y pantalla</title>
+<!-- academic-slides-flow guide, A4 portrait. Theme editorial-guide: experimental
+     adaptation of the editorial deck theme, authorized by the user (2026-11-18).
+     Sources: docs/decisiones.md, docs/contratos.md, docs/tareas.md, docs/tui.md,
+     host/README.md, host/jarvis/client.py, host/jarvis/tui.py, backend/app/main.py,
+     backend/app/ports.py, tools/sim_device.py, .github/CODEOWNERS. -->
+<link rel="stylesheet" href="themes/editorial-guide.css">
+</head>
+<body>
+<!-- Lucide icons (ISC), generated with tools/icons.py sprite -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-file-code" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 12.5 8 15l2 2.5"/><path d="m14 12.5 2 2.5-2 2.5"/></symbol>
+  <symbol id="i-app-window" viewBox="0 0 24 24"><rect height="16" rx="2" width="20" x="2" y="4"/><path d="M10 4v4"/><path d="M2 8h20"/><path d="M6 4v4"/></symbol>
+  <symbol id="i-cable" viewBox="0 0 24 24"><path d="M17 19a1 1 0 0 1-1-1v-2a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2a1 1 0 0 1-1 1z"/><path d="M17 21v-2"/><path d="M19 14V6.5a1 1 0 0 0-7 0v11a1 1 0 0 1-7 0V10"/><path d="M21 21v-2"/><path d="M3 5V3"/><path d="M4 10a2 2 0 0 1-2-2V6a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2a2 2 0 0 1-2 2z"/><path d="M7 5V3"/></symbol>
+  <symbol id="i-workflow" viewBox="0 0 24 24"><rect height="8" rx="2" width="8" x="3" y="3"/><path d="M7 11v4a2 2 0 0 0 2 2h4"/><rect height="8" rx="2" width="8" x="13" y="13"/></symbol>
+  <symbol id="i-flask-conical" viewBox="0 0 24 24"><path d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2"/><path d="M6.453 15h11.094"/><path d="M8.5 2h7"/></symbol>
+  <symbol id="i-server-cog" viewBox="0 0 24 24"><path d="m10.852 14.772-.383.923"/><path d="M13.148 14.772a3 3 0 1 0-2.296-5.544l-.383-.923"/><path d="m13.148 9.228.383-.923"/><path d="m13.53 15.696-.382-.924a3 3 0 1 1-2.296-5.544"/><path d="m14.772 10.852.923-.383"/><path d="m14.772 13.148.923.383"/><path d="M4.5 10H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-.5"/><path d="M4.5 14H4a2 2 0 0 0-2 2v4a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-4a2 2 0 0 0-2-2h-.5"/><path d="M6 18h.01"/><path d="M6 6h.01"/><path d="m9.228 10.852-.923-.383"/><path d="m9.228 13.148-.923.383"/></symbol>
+  <symbol id="i-cpu" viewBox="0 0 24 24"><path d="M12 20v2"/><path d="M12 2v2"/><path d="M17 20v2"/><path d="M17 2v2"/><path d="M2 12h2"/><path d="M2 17h2"/><path d="M2 7h2"/><path d="M20 12h2"/><path d="M20 17h2"/><path d="M20 7h2"/><path d="M7 20v2"/><path d="M7 2v2"/><rect height="16" rx="2" width="16" x="4" y="4"/><rect height="8" rx="1" width="8" x="8" y="8"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24"><rect height="8" rx="2" ry="2" width="20" x="2" y="2"/><rect height="8" rx="2" ry="2" width="20" x="2" y="14"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/></symbol>
+</svg>
+
+<!-- ============ 1 · Portada ============ -->
+<section class="page cover" id="portada">
+  <div class="band">
+    <div class="issue"><span class="kicker">Jarvis · Pista «Agente y pantalla» · Rol S2</span><span class="kicker">Guía de estudio · 18 nov 2026</span></div>
+    <h1>Tu parte de<br><em>Jarvis</em>,<br>desde cero</h1>
+    <p class="lead">Qué vamos a construir, qué conceptos necesitas para entenderlo y con qué herramientas vas a trabajar. Para leer antes de aceptar el próximo cambio, no después.</p>
+    <div class="legend">
+      <span class="c-sis">Sistema</span><span class="c-con">Conceptos</span><span class="c-mio">Mi trabajo</span><span class="c-her">Herramientas</span>
+    </div>
+  </div>
+  <div class="for">
+    <div><span class="lbl">Para quién</span><p>Para ti, responsable de la carpeta <b>host/</b> y del adaptador de Gentle Dot. No hace falta saber nada de antemano.</p></div>
+    <div><span class="lbl">Qué cubre</span><p>El sistema completo, los conceptos base, tus cuatro tareas (P1 a P4), las herramientas y los riesgos abiertos.</p></div>
+    <div><span class="lbl">Cómo leerla</span><p>Es un PDF con enlaces. El <a href="#mapa"><b>índice</b></a> lleva a cada página, el autoexamen a su respuesta y el glosario a su explicación.</p></div>
+  </div>
+</section>
+
+<!-- ============ 2 · Mapa de la guía ============ -->
+<section class="page" id="mapa">
+  <div class="mast"><span class="kicker">Índice · <span class="cat" style="color:var(--fg)">las cuatro categorías</span></span><span class="folio">02 / 18</span></div>
+  <div class="head">
+    <h2>Dieciocho páginas, <em>cuatro colores</em></h2>
+    <p class="lead">El color de cada página dice de qué trata. Toca un título para ir a su página; el pie de cada página te devuelve aquí.</p>
+  </div>
+  <div class="body">
+    <div class="howread">
+      <div class="c-sis"><b class="fg">Sistema</b><span>Cómo está armado Jarvis y qué habla con qué.</span></div>
+      <div class="c-con"><b class="fg">Conceptos</b><span>Ideas generales, explicadas desde cero, con un ejemplo.</span></div>
+      <div class="c-mio"><b class="fg">Mi trabajo</b><span>Tu pista: tus carpetas, tus tareas y sus riesgos.</span></div>
+      <div class="c-her"><b class="fg">Herramientas</b><span>Los programas y el flujo de trabajo que usarás.</span></div>
+    </div>
+    <div class="toc">
+      <div>
+        <div class="toc-group c-sis"><span class="lbl">Primero, el sistema</span>
+          <a href="#sistema"><span class="n">03</span><span><span class="t">El sistema en una imagen</span><span class="d">ESP32, backend, agente y TUI; tu parte en rojo</span></span></a>
+          <a href="#turno"><span class="n">04</span><span><span class="t">Un turno paso a paso</span><span class="d">De decir «Jarvis» a oír la respuesta</span></span></a>
+        </div>
+        <div class="toc-group c-con"><span class="lbl">Conceptos base</span>
+          <a href="#procesos"><span class="n">05</span><span><span class="t">Procesos</span><span class="d">Proceso, daemon, puerto, cliente y servidor</span></span></a>
+          <a href="#comunicacion"><span class="n">06</span><span><span class="t">Comunicación</span><span class="d">HTTP frente a WebSocket, JSON, evento, token</span></span></a>
+        </div>
+        <div class="toc-group c-sis"><span class="lbl">Reglas del sistema</span>
+          <a href="#carriles"><span class="n">07</span><span><span class="t">Los tres carriles</span><span class="d">Rápido, charla y tarea larga; por qué dos motores</span></span></a>
+          <a href="#contratos"><span class="n">08</span><span><span class="t">Qué es un contrato</span><span class="d">C1 a C4 y cuáles te tocan</span></span></a>
+        </div>
+      </div>
+      <div>
+        <div class="toc-group c-mio"><span class="lbl">Tu trabajo</span>
+          <a href="#pista"><span class="n">09</span><span><span class="t">Tu pista</span><span class="d">Tus carpetas y las tres preguntas para no chocar</span></span></a>
+          <a href="#p1"><span class="n">10</span><span><span class="t">P1 · TUI y backend</span><span class="d">Los eventos que recibirá la TUI</span></span></a>
+          <a href="#p2"><span class="n">11</span><span><span class="t">P2 · La TUI</span><span class="d">Textual, widgets y programación asíncrona</span></span></a>
+          <a href="#p3"><span class="n">12</span><span><span class="t">P3 · El servicio</span><span class="d">El daemon en segundo plano con systemd</span></span></a>
+          <a href="#p4"><span class="n">13</span><span><span class="t">P4 · El adaptador</span><span class="d">Interfaz, patrón adaptador y protocolo</span></span></a>
+        </div>
+        <div class="toc-group c-her"><span class="lbl">Herramientas</span>
+          <a href="#herramientas"><span class="n">14</span><span><span class="t">Herramientas</span><span class="d">Para qué sirve cada una y dónde la usas</span></span></a>
+          <a href="#git"><span class="n">15</span><span><span class="t">Flujo con Git</span><span class="d">Rama, pull request, revisión, code owners</span></span></a>
+        </div>
+        <div class="toc-group c-mio"><span class="lbl">Cierre</span>
+          <a href="#riesgos"><span class="n">16</span><span><span class="t">Lo que no está probado</span><span class="d">Riesgos de tu pista, sin adornos</span></span></a>
+          <a href="#quiz"><span class="n">17</span><span><span class="t">Autoevaluación</span><span class="d">Ocho preguntas enlazadas a su respuesta</span></span></a>
+          <a href="#glosario"><span class="n">18</span><span><span class="t">Glosario y resumen</span><span class="d">Todos los términos en una hoja</span></span></a>
+        </div>
+      </div>
+    </div>
+    <p class="pull c-mio">¿Poco tiempo? Lee 03, 09 y 10: con eso ya puedes empezar P1.</p>
+  </div>
+  <div class="foot"><span>Jarvis · Guía S2</span><nav><a href="#portada">Portada</a><a href="#glosario">Glosario</a></nav></div>
+</section>
+
+<!-- ============ 3 · El sistema en una imagen ============ -->
+<section class="page c-sis" id="sistema">
+  <div class="mast"><span class="kicker"><span class="cat">Sistema</span> · el mapa completo</span><span class="folio">03 / 18</span></div>
+  <div class="head">
+    <h2>Cuatro piezas, <em>dos son tuyas</em></h2>
+    <p class="lead">Jarvis es un asistente de voz de escritorio. Un ESP32 escucha, la PC piensa y responde. Lo que está en rojo lo construyes tú.</p>
+  </div>
+  <div class="body">
+    <svg class="dg" viewBox="0 0 600 350" role="img" aria-label="Diagrama del sistema Jarvis">
+      <defs>
+        <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#141414"/></marker>
+        <marker id="ahr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#C8102E"/></marker>
+      </defs>
+      <!-- PC boundary -->
+      <rect x="174" y="4" width="424" height="342" fill="none" stroke="#6E665B" stroke-width="0.8" stroke-dasharray="4 3"/>
+      <text x="184" y="22" class="t-b t-mut">TU PC · Arch Linux con niri (Wayland)</text>
+      <!-- ESP32 -->
+      <rect x="2" y="84" width="152" height="160" fill="#1D4E89"/>
+      <text x="12" y="108" class="t-big t-w">ESP32-S3</text>
+      <text x="12" y="130" class="t-w">Micrófono INMP441</text>
+      <text x="12" y="146" class="t-w">Amplif. MAX98357A</text>
+      <text x="12" y="162" class="t-w">Anillo de LED</text>
+      <text x="12" y="188" class="t-w t-b">Detecta «Jarvis»</text>
+      <text x="12" y="204" class="t-w t-b">y graba la orden</text>
+      <text x="12" y="230" class="t-mono t-w">firmware/ · por asignar</text>
+      <text x="2" y="266" class="t-mut t-b">Wi-Fi · HTTP (C1)</text>
+      <text x="2" y="282" class="t-mut">la orden sube como WAV,</text>
+      <text x="2" y="298" class="t-mut">la respuesta baja como audio</text>
+      <!-- Backend -->
+      <rect x="188" y="40" width="200" height="190" class="box"/>
+      <rect x="188" y="40" width="200" height="6" fill="#1D4E89"/>
+      <text x="198" y="68" class="t-big">Backend</text>
+      <text x="198" y="86" class="t-mono t-mut">FastAPI · puerto 8000</text>
+      <text x="198" y="100" class="t-mono t-mut">backend/ · pista Voz, S1</text>
+      <g>
+        <rect x="198" y="112" width="36" height="22" fill="#EFE8DC"/><text x="204" y="127" class="t-b">STT</text>
+        <rect x="240" y="112" width="38" height="22" fill="#EFE8DC"/><text x="245" y="127" class="t-b">Ruta</text>
+        <rect x="284" y="112" width="50" height="22" fill="#EFE8DC"/><text x="289" y="127" class="t-b">Agente</text>
+        <rect x="340" y="112" width="38" height="22" fill="#EFE8DC"/><text x="346" y="127" class="t-b">TTS</text>
+      </g>
+      <text x="198" y="154" class="t-mut">voz → texto → respuesta → voz</text>
+      <rect x="246" y="174" width="136" height="44" fill="#C8102E"/>
+      <text x="254" y="192" class="t-w t-b">Adaptador (P4)</text>
+      <text x="254" y="208" class="t-mono t-w">gentle_dot.py</text>
+      <!-- Daemon -->
+      <rect x="412" y="40" width="180" height="150" class="box"/>
+      <rect x="412" y="40" width="180" height="6" fill="#1D4E89"/>
+      <text x="422" y="68" class="t-big">Daemon Gentle Dot</text>
+      <text x="422" y="86" class="t-mono t-mut">ws://127.0.0.1:4317/ws</text>
+      <text x="422" y="108">Agente de tareas largas.</text>
+      <text x="422" y="124">Programa externo:</text>
+      <text x="422" y="140">original, sin modificar.</text>
+      <rect x="422" y="156" width="128" height="20" fill="none" stroke="#C8102E" stroke-dasharray="3 2"/>
+      <text x="430" y="170" class="t-b" style="fill:#C8102E">como servicio: P3</text>
+      <!-- TUI -->
+      <rect x="412" y="244" width="180" height="94" fill="#C8102E"/>
+      <text x="422" y="270" class="t-big t-w">TUI</text>
+      <text x="422" y="290" class="t-w">Ventana de texto (Textual)</text>
+      <text x="422" y="306" class="t-w">estado · charla · acciones</text>
+      <text x="422" y="326" class="t-mono t-w">host/ · P1 y P2</text>
+      <!-- arrows -->
+      <path d="M154 130 H186" class="ln" marker-end="url(#ah)"/>
+      <path d="M186 200 H156" class="ln" marker-end="url(#ah)"/>
+      <path d="M382 196 C400 196 396 120 410 120" class="ln" style="stroke:#C8102E;stroke-dasharray:4 3" marker-end="url(#ahr)"/>
+      <path d="M222 230 V290 H410" class="ln" style="stroke:#C8102E;stroke-dasharray:4 3" marker-end="url(#ahr)"/>
+      <text x="232" y="282" style="fill:#C8102E" class="t-b">eventos (C2) · P1</text>
+      <text x="232" y="308" style="fill:#C8102E" class="t-mono">/api/v1/ws</text>
+      <path d="M560 192 V242" class="ln" marker-start="url(#ah)" marker-end="url(#ah)"/>
+      <text x="552" y="214" class="t-mono" text-anchor="end">ya existe</text>
+      <text x="552" y="228" class="t-mono t-mut" text-anchor="end">:4317</text>
+    </svg>
+    <div class="legend-row"><span style="--c:#141414">Línea continua: ya existe en el código</span><span style="--c:#C8102E">Línea roja punteada: la construyes tú</span><span style="--c:#1D4E89">Azul: lo hacen otros</span></div>
+    <div class="stages">
+      <div class="stage c-sis"><h3>ESP32</h3><span class="who">Pista Dispositivo · por asignar</span><p>Escucha la palabra «Jarvis», graba la orden y la envía por Wi-Fi. Reproduce el audio de la respuesta.</p></div>
+      <div class="stage c-sis"><h3>Backend</h3><span class="who">Pista Voz · S1</span><p>Recibe el audio y arma el turno: transcribe (STT), decide el camino, pide la respuesta y la convierte en voz (TTS).</p></div>
+      <div class="stage c-sis"><h3>Daemon</h3><span class="who">Gentle Dot · externo</span><p>Un programa ajeno que contiene un agente. Jarvis lo usa para tareas largas, a través de tu adaptador.</p></div>
+      <div class="stage c-mio"><h3>TUI</h3><span class="who">Tu pista · S2</span><p>Tu ventana en la terminal. Hoy solo habla con el daemon; en P1 también escuchará al backend.</p></div>
+    </div>
+    <div class="grid-2">
+      <div class="rule-box"><h3>Por qué el backend está en el centro</h3><p>Hoy el backend y el daemon no se comunican, y nadie le entrega al agente el texto transcrito. Poner esa unión en el backend la deja en este repositorio, sin cambiar Gentle Dot (D2).</p></div>
+      <div class="rule-box"><h3>Por qué la TUI abre dos conexiones</h3><p>El protocolo del daemon no trae el estado del ESP32. Por eso la TUI lo pide directo al backend, además de seguir conectada al daemon (D9).</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>03 · Sistema</span><nav><a href="#mapa">Índice</a><a href="#turno">Siguiente</a></nav></div>
+</section>
+
+<!-- ============ 4 · Un turno paso a paso ============ -->
+<section class="page c-sis" id="turno">
+  <div class="mast"><span class="kicker"><span class="cat">Sistema</span> · un turno</span><span class="folio">04 / 18</span></div>
+  <div class="head">
+    <h2>De «Jarvis» a la respuesta, <em>en cinco estados</em></h2>
+    <p class="lead">Un turno es una orden y su respuesta. El ESP32 pasa por estados fijos y avisa cada cambio; la TUI se entera por eventos.</p>
+  </div>
+  <div class="body">
+    <div class="rail">
+      <div class="node c-sis"><span class="st">idle</span><span class="pt"></span><h3>Reposo</h3><p>El ESP32 espera la palabra «Jarvis». Cada 5 s envía un <b>latido</b> (heartbeat): un mensaje corto que dice «sigo vivo, estoy en este estado».</p><span class="tui"><code>esp32_state</code> con <code>state: "idle"</code> y <code>online: true</code></span></div>
+      <div class="node c-sis"><span class="st">recording</span><span class="pt"></span><h3>Escuchando</h3><p>Oyó «Jarvis»: graba la orden. Él mismo detecta cuándo dejaste de hablar, para no enviar silencio. Además del latido periódico, envía uno en cada cambio de estado.</p><span class="tui"><code>esp32_state</code> con <code>state: "recording"</code></span></div>
+      <div class="node c-sis"><span class="st">thinking</span><span class="pt"></span><h3>Pensando</h3><p>Envía el audio (WAV) con <code>POST /api/v1/converse</code>. El backend transcribe, elige el carril (<a class="see" href="#carriles">p. 07</a>), pide la respuesta y la convierte en voz.</p><span class="tui"><code>turn_started</code>, una <code>action</code> por acción, y <code>turn_stage</code> por etapa (este último, pendiente)</span><span class="now">Hoy el backend usa etapas de prueba: responde siempre «En orden, señor.» y un pitido.</span></div>
+      <div class="node c-sis"><span class="st">thinking</span><span class="pt"></span><h3>Fin del turno en el backend</h3><p>El backend devuelve al ESP32 el identificador del turno, el texto, la ruta del audio y las acciones. A la TUI le avisa el cierre.</p><span class="tui"><code>turn_done</code> con <code>lane</code>, <code>total_ms</code> y <code>reply_text</code>. Si una etapa falla: <code>turn_error</code> (pendiente)</span></div>
+      <div class="node c-sis"><span class="st">speaking</span><span class="pt"></span><h3>Hablando</h3><p>El ESP32 descarga el audio de la respuesta y lo reproduce por el parlante.</p><span class="tui"><code>esp32_state</code> con <code>state: "speaking"</code></span></div>
+      <div class="node c-sis"><span class="st">idle</span><span class="pt"></span><h3>De vuelta a reposo</h3><p>Todo estado distinto de reposo tiene un tiempo máximo y vuelve solo a reposo. Si algo falla, el estado es <code>error</code>, con un audio de error: nunca silencio.</p><span class="tui"><code>esp32_state</code> con <code>"idle"</code>; tras 15 s sin latido, <code>online: false</code></span></div>
+    </div>
+    <div class="rule-box"><h3>Un turno de voz a la vez</h3><p>El backend no guarda la conversación; el contexto vive en el agente. Cada turno lleva un <code>turn_id</code> que aparece en todos sus eventos: así la TUI sabe qué evento pertenece a qué turno.</p></div>
+  </div>
+  <div class="foot"><span>04 · Sistema · fuente: D7, D16, C1, C2</span><nav><a href="#mapa">Índice</a><a href="#procesos">Siguiente</a></nav></div>
+</section>
+
+<!-- ============ 5 · Conceptos: procesos ============ -->
+<section class="page c-con" id="procesos">
+  <div class="mast"><span class="kicker"><span class="cat">Conceptos</span> · procesos</span><span class="folio">05 / 18</span></div>
+  <div class="head">
+    <h2>Qué corre en tu PC <em>y cómo se encuentra</em></h2>
+    <p class="lead">Cuatro ideas que aparecen en cada página de esta guía. Cada una trae un ejemplo que puedes probar en tu propia máquina Arch.</p>
+  </div>
+  <div class="body">
+    <div class="cards">
+      <article class="card c-con" id="c-proceso">
+        <h3 class="fg">Proceso</h3>
+        <p class="what">Un programa en ejecución. El sistema le da un número (PID) y su propia memoria. El backend, el daemon y la TUI son tres procesos distintos.</p>
+        <p class="like">lista los procesos de Python que corren ahora.</p>
+        <div class="term"><span class="p">$</span> pgrep -a python</div>
+        <p class="trap">el programa es el archivo; el proceso es una ejecución de ese archivo. El mismo programa puede correr dos veces.</p>
+      </article>
+      <article class="card c-con" id="c-daemon">
+        <h3 class="fg">Daemon o servicio</h3>
+        <p class="what">Un proceso que corre en segundo plano, sin ventana, esperando pedidos. Gentle Dot es un daemon: su agente vive ahí, no en la TUI.</p>
+        <p class="like">el audio lo maneja PipeWire<span class="tip">TIP</span>, un servicio de tu usuario.</p>
+        <div class="term"><span class="p">$</span> systemctl --user status pipewire</div>
+        <p class="trap">si lo lanzas a mano en una terminal, muere al cerrarla. Como servicio sigue vivo (<a class="see" href="#p3">p. 12</a>).</p>
+      </article>
+      <article class="card c-con" id="c-puerto">
+        <h3 class="fg">Puerto</h3>
+        <p class="what">Un número que indica a qué proceso va una conexión dentro de una máquina. El backend escucha en el 8000; el daemon, en el 4317. <code>127.0.0.1</code> significa «esta misma PC».</p>
+        <p class="like">mira quién escucha en qué puerto.</p>
+        <div class="term"><span class="p">$</span> ss -ltn</div>
+        <p class="trap">dos procesos no pueden escuchar el mismo puerto a la vez: el segundo falla con «address already in use».</p>
+      </article>
+      <article class="card c-con" id="c-cliente">
+        <h3 class="fg">Cliente y servidor<span class="tip">TIP</span></h3>
+        <p class="what">Dos papeles en una conexión. El servidor espera; el cliente la inicia y pide. La TUI es cliente del daemon y será cliente del backend.</p>
+        <p class="like"><code>wpctl</code> es un cliente: le pide a PipeWire el volumen. Habla por un socket local, no por un puerto.</p>
+        <div class="term"><span class="p">$</span> wpctl status</div>
+        <p class="trap">es un papel, no una máquina. El backend es servidor para el ESP32 y para la TUI, y cliente del daemon a través de tu adaptador.</p>
+      </article>
+    </div>
+    <div class="cmd stack">
+      <div class="term"><span class="p">$</span> ss -ltnp | grep -E '8000|4317'
+LISTEN  127.0.0.1:<span class="hl">8000</span>  users:(("<span class="hl">uvicorn</span>",pid=<span class="hl">4121</span>,…))
+LISTEN  127.0.0.1:<span class="hl">4317</span>  users:(("<span class="hl">node</span>",pid=<span class="hl">3877</span>,…))
+<span class="cm"># salida recortada e ilustrativa: tus PID serán otros</span></div>
+      <div><h3>Las cuatro ideas en una línea</h3><p>Cada fila es un <b>proceso</b> (con su PID) que corre como <b>servicio</b> y escucha en un <b>puerto</b>: es un <b>servidor</b>. Cuando la TUI se conecta a uno de esos puertos, ella es el <b>cliente</b>.</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>05 · Conceptos · TIP = término que no está en los documentos del repo</span><nav><a href="#mapa">Índice</a><a href="#comunicacion">Siguiente</a></nav></div>
+</section>
+
+<!-- ============ 6 · Conceptos: comunicación ============ -->
+<section class="page c-con" id="comunicacion">
+  <div class="mast"><span class="kicker"><span class="cat">Conceptos</span> · comunicación</span><span class="folio">06 / 18</span></div>
+  <div class="head">
+    <h2>Preguntar o <em>quedarse escuchando</em></h2>
+    <p class="lead">El ESP32 le pregunta al backend; la TUI se queda escuchando. Son dos formas de hablar por la red, y Jarvis usa las dos.</p>
+  </div>
+  <div class="body">
+    <div class="vs" id="c-http">
+      <div class="side c-sis">
+        <h3 class="fg">HTTP</h3>
+        <p>El cliente envía un <b>pedido</b> y el servidor contesta <b>una respuesta</b>. Para saber algo nuevo, hay que volver a preguntar.</p>
+        <p style="margin-top:1.6mm">En Jarvis: el ESP32 usa <code>POST /api/v1/heartbeat</code> y <code>POST /api/v1/converse</code>. Cada latido es un pedido aparte.</p>
+        <div class="k">Una pregunta, una respuesta.</div>
+      </div>
+      <div class="x">frente a</div>
+      <div class="side c-mio" id="c-ws">
+        <h3 class="fg">WebSocket</h3>
+        <p>Una conexión que se abre una vez y <b>queda abierta</b>. Cualquiera de los dos lados puede enviar un mensaje cuando quiera.</p>
+        <p style="margin-top:1.6mm">En Jarvis: la TUI abre <code>/api/v1/ws</code> y el backend le empuja eventos sin que ella pregunte. Con el daemon pasa lo mismo, en <code>:4317/ws</code>.</p>
+        <div class="k">Una conexión, muchos mensajes, en ambos sentidos.</div>
+      </div>
+      <p class="rule-line c-con">Regla: si necesitas enterarte de algo apenas ocurre, sin preguntar a cada rato, usa WebSocket.</p>
+    </div>
+    <svg class="dg" viewBox="0 0 600 150" role="img" aria-label="HTTP frente a WebSocket en el tiempo">
+      <defs><marker id="ah6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#141414"/></marker>
+      <marker id="ah6r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#C8102E"/></marker></defs>
+      <text x="0" y="12" class="t-b">ESP32</text><text x="0" y="132" class="t-b">Backend</text>
+      <path d="M60 8 H280 M60 128 H280" class="ln-d"/>
+      <path d="M80 14 L96 120" class="ln" marker-end="url(#ah6)"/><path d="M100 120 L116 18" class="ln" marker-end="url(#ah6)"/>
+      <path d="M150 14 L166 120" class="ln" marker-end="url(#ah6)"/><path d="M170 120 L186 18" class="ln" marker-end="url(#ah6)"/>
+      <path d="M220 14 L236 120" class="ln" marker-end="url(#ah6)"/><path d="M240 120 L256 18" class="ln" marker-end="url(#ah6)"/>
+      <text x="72" y="76" class="t-mono t-mut" text-anchor="end">pedido</text><text x="262" y="76" class="t-mono t-mut">respuesta</text>
+      <text x="318" y="12" class="t-b">TUI</text><text x="318" y="132" class="t-b">Backend</text>
+      <path d="M372 8 H596 M372 128 H596" class="ln-d"/>
+      <path d="M380 14 L380 120" class="ln" marker-end="url(#ah6)"/><text x="386" y="58" class="t-mono t-mut">abre</text><text x="386" y="72" class="t-mono t-mut">una vez</text>
+      <rect x="436" y="60" width="160" height="12" fill="#EFE8DC"/><text x="442" y="70" class="t-mono t-mut">conexión abierta</text>
+      <path d="M450 122 L456 18" class="ln" style="stroke:#C8102E" marker-end="url(#ah6r)"/>
+      <path d="M486 122 L492 18" class="ln" style="stroke:#C8102E" marker-end="url(#ah6r)"/>
+      <path d="M540 122 L546 18" class="ln" style="stroke:#C8102E" marker-end="url(#ah6r)"/>
+      <path d="M566 122 L572 18" class="ln" style="stroke:#C8102E" marker-end="url(#ah6r)"/>
+      <text x="120" y="148" class="t-mut" text-anchor="middle">HTTP: cada latido es un pedido aparte</text>
+      <text x="484" y="148" class="t-mut" text-anchor="middle" style="fill:#C8102E">WebSocket: el backend empuja eventos</text>
+    </svg>
+    <div class="mini">
+      <div class="c-con" id="c-json"><h3 class="fg">JSON</h3><p>Un formato de texto para datos: pares de clave y valor entre llaves. Todos los mensajes de Jarvis viajan así.</p>
+        <div class="term">{"type": "esp32_state",
+ "state": "idle"}</div></div>
+      <div class="c-con" id="c-evento"><h3 class="fg">Evento</h3><p>Un mensaje que avisa que algo pasó. Su campo <code>type</code> dice qué pasó. Regla del contrato: el cliente ignora los tipos y campos que no conoce.</p>
+        <div class="term">"type": "turn_done"</div></div>
+      <div class="c-con" id="c-token"><h3 class="fg">Token</h3><p>Una clave secreta que prueba que tienes permiso. Con un token incorrecto, backend y daemon cierran con el código <code>4401</code>.</p>
+        <div class="term">?token=dev-host-token
+~/.gentle-dot/token</div></div>
+    </div>
+    <p class="pull c-con">Ojo con los tokens: nunca en pantalla ni en un commit. Los de desarrollo (<code>dev-…</code>) son solo para tu PC.</p>
+  </div>
+  <div class="foot"><span>06 · Conceptos · fuente: C1, C2, host/README.md</span><nav><a href="#mapa">Índice</a><a href="#carriles">Siguiente</a></nav></div>
+</section>
+
+<!-- ============ 7 · Los tres carriles ============ -->
+<section class="page c-sis" id="carriles">
+  <div class="mast"><span class="kicker"><span class="cat">Sistema</span> · carriles</span><span class="folio">07 / 18</span></div>
+  <div class="head">
+    <h2>Tres caminos según <em>lo que pides</em></h2>
+    <p class="lead">Un carril es el camino que sigue una orden dentro del backend. Se eligen según cuánto razonamiento necesita la orden.</p>
+  </div>
+  <div class="body">
+    <table class="cmp">
+      <thead><tr><th>Carril</th><th>Qué atiende</th><th>Quién responde</th><th>Meta</th></tr></thead>
+      <tbody>
+        <tr class="c-sis"><td>Rápido<span class="sm">lane: "fast"</span></td><td>Órdenes del catálogo, como multimedia o volumen. Ejemplo propuesto: «sube el volumen» llama a <code>wpctl</code>.</td><td>Nadie piensa: el backend reconoce la orden en el texto y la ejecuta. No pasa por un agente.</td><td><span class="big">1,5 s</span><span class="sm">desde el fin del habla</span></td></tr>
+        <tr class="c-sis"><td>Charla<span class="sm">lane: "chat"</span></td><td>Preguntas cortas y seguimientos.</td><td>Un agente liviano del backend, con instrucciones de responder corto. Motor por elegir (pista de voz).</td><td><span class="big">4 s</span><span class="sm">desde el fin del habla</span></td></tr>
+        <tr class="c-mio"><td>Tarea larga<span class="sm">lane: "task"</span></td><td>Lo que requiere explorar, como una aplicación no probada. Corre en segundo plano y avisa al terminar.</td><td>El daemon de Gentle Dot, a través de <b>tu adaptador</b> (<a class="see" href="#p4">P4</a>). Una tarea a la vez.</td><td><span class="big">—</span><span class="sm">sin meta; se mide la confirmación inicial</span></td></tr>
+      </tbody>
+    </table>
+    <div class="rule-box"><h3>¿Por qué dos motores y no solo el daemon?</h3><p>La charla y la tarea larga usan agentes distintos. El daemon de Gentle Dot tiene <b>un solo agente y una sola conversación activa</b> para todos sus clientes. Eso trae tres límites:</p></div>
+    <div class="why">
+      <div><p><b>No trabaja en paralelo.</b> Mientras ejecuta una tarea larga, no puede atender una pregunta corta.</p></div>
+      <div><p><b>Cambiar de conversación aborta el turno en curso.</b> No se puede abrir una charla aparte sin cortar la tarea.</p></div>
+      <div><p><b>Sus instrucciones son globales.</b> No se le puede pedir «responde corto» solo para la voz.</p></div>
+    </div>
+    <div class="grid-2">
+      <div class="rule-box c-mio"><h3>Cómo lo verás en la TUI</h3><p>El evento <code>turn_done</code> trae el campo <code>lane</code> con <code>"fast"</code>, <code>"chat"</code> o <code>"task"</code>, y <code>total_ms</code> con la duración. Hoy el backend envía siempre <code>"chat"</code>, porque sus etapas son de prueba.</p></div>
+      <div class="rule-box"><h3>Qué sigue abierto</h3><p>El motor de la charla se elige midiendo alternativas en el primer hito. Tampoco está decidido qué pasa con un segundo pedido de tarea larga mientras hay una en curso.</p></div>
+    </div>
+    <p class="pull c-sis">Una acción que se prueba y funciona pasa al catálogo y deja de usar el agente: el carril rápido crece con el tiempo.</p>
+  </div>
+  <div class="foot"><span>07 · Sistema · fuente: D13, D14, D17</span><nav><a href="#mapa">Índice</a><a href="#contratos">Siguiente</a></nav></div>
+</section>
+
+<!-- ============ 8 · Qué es un contrato ============ -->
+<section class="page c-sis" id="contratos">
+  <div class="mast"><span class="kicker"><span class="cat">Sistema</span> · contratos</span><span class="folio">08 / 18</span></div>
+  <div class="head">
+    <h2>Quién le promete <em>qué a quién</em></h2>
+    <p class="lead">Un contrato es una promesa escrita sobre la forma de los mensajes entre dos partes: qué se envía, con qué campos y qué significa. Mientras ambos la cumplan, cada uno cambia su interior sin avisar.</p>
+  </div>
+  <div class="body">
+    <svg class="dg" viewBox="0 0 520 210" role="img" aria-label="Mapa de contratos">
+      <defs>
+        <marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#141414"/></marker>
+        <marker id="ah2r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#C8102E"/></marker>
+      </defs>
+      <rect x="2" y="64" width="104" height="70" fill="#1D4E89"/>
+      <text x="10" y="90" class="t-big t-w">Firmware</text><text x="10" y="108" class="t-w">ESP32</text><text x="10" y="124" class="t-w">por asignar</text>
+      <rect x="176" y="44" width="150" height="100" class="box"/><rect x="176" y="44" width="150" height="6" fill="#1D4E89"/>
+      <text x="186" y="72" class="t-big">Backend</text><text x="186" y="90">Pista Voz · S1</text>
+      <text x="186" y="108" class="t-mut">define C2, C3 y C4</text>
+      <text x="186" y="124" class="t-mut">y llama al agente</text>
+      <rect x="396" y="4" width="122" height="66" fill="#C8102E"/>
+      <text x="406" y="30" class="t-big t-w">TUI</text><text x="406" y="48" class="t-w">tú · host/</text><text x="406" y="62" class="t-w">la usa (P1)</text>
+      <rect x="396" y="118" width="122" height="66" fill="#C8102E"/>
+      <text x="406" y="142" class="t-big t-w">Adaptador</text><text x="406" y="160" class="t-w">tú · la cumple</text><text x="406" y="176" class="t-w">(P4)</text>
+      <rect x="176" y="170" width="150" height="36" fill="#EFE8DC"/>
+      <text x="186" y="186" class="t-b">Motor de charla</text><text x="186" y="200" class="t-mut">S1 · también cumple C3</text>
+      <path d="M108 98 H174" class="ln" marker-start="url(#ah2)" marker-end="url(#ah2)"/>
+      <text x="124" y="90" class="t-big" style="fill:#1D4E89">C1</text><text x="120" y="116" class="t-mut">HTTP</text>
+      <path d="M328 64 C360 64 360 38 394 38" class="ln" style="stroke:#C8102E" marker-end="url(#ah2r)"/>
+      <text x="334" y="32" class="t-big" style="fill:#C8102E">C2 · C4</text>
+      <path d="M394 150 C360 150 360 124 328 124" class="ln" style="stroke:#C8102E" marker-end="url(#ah2r)"/>
+      <text x="344" y="170" class="t-big" style="fill:#C8102E">C3</text>
+      <path d="M250 168 V146" class="ln" marker-end="url(#ah2)"/>
+    </svg>
+    <div class="promises">
+      <div class="promise c-sis"><span class="cn">C1</span><div><h3>Dispositivo ↔ backend</h3><p>El ESP32 promete latidos y audio WAV con su token; el backend promete respuestas con turno, texto, audio y acciones.</p><span class="notyou">No te toca directamente.</span></div></div>
+      <div class="promise c-mio"><span class="cn">C2</span><div><h3>Backend → host</h3><p>El backend promete eventos JSON por <code>/api/v1/ws</code>: estado del ESP32, acciones y turnos.</p><span class="you">Te toca: lo consumes en P1.</span></div></div>
+      <div class="promise c-mio"><span class="cn">C3</span><div><h3>Interfaz de agente</h3><p>Todo agente promete tres métodos: <code>reply</code>, <code>abort</code> y <code>reset</code>. El backend llama a cualquiera sin saber cuál es.</p><span class="you">Te toca: lo implementas en P4.</span></div></div>
+      <div class="promise c-mio"><span class="cn">C4</span><div><h3>Acción del catálogo</h3><p>Una acción es <code>{"type", "value"}</code>, como <code>media_key</code> con <code>play_pause</code>. Viaja dentro del evento <code>action</code>.</p><span class="you">Te toca: la TUI la muestra.</span></div></div>
+    </div>
+    <div class="rule-box"><h3>Cómo se cambia un contrato</h3><p>1) Primero el documento <code>docs/contratos.md</code>, en su propio pull request, revisado por la otra pista. 2) Después el código, en otro pull request que cita el anterior. Agregar un campo que el otro puede ignorar no rompe a nadie; quitar o renombrar uno sí, y requiere acuerdo.</p></div>
+  </div>
+  <div class="foot"><span>08 · Sistema · fuente: docs/contratos.md</span><nav><a href="#mapa">Índice</a><a href="#pista">Siguiente</a></nav></div>
+</section>
+
+<!-- ============ 9 · Tu pista ============ -->
+<section class="page c-mio" id="pista">
+  <div class="mast"><span class="kicker"><span class="cat">Mi trabajo</span> · tu pista</span><span class="folio">09 / 18</span></div>
+  <div class="head">
+    <h2>Tus carpetas, <em>sus carpetas</em></h2>
+    <p class="lead">El trabajo se reparte por carpetas: cada una tiene un solo responsable. Si solo tocas las tuyas, no chocas con nadie.</p>
+  </div>
+  <div class="body">
+    <div>
+      <span class="lbl">El repositorio, carpeta por carpeta</span>
+      <div class="fbar" style="margin-top:1.6mm">
+        <div class="na"><span class="fn">firmware/</span><span class="ow">Dispositivo · por asignar · aún no existe</span></div>
+        <div class="s1"><span class="fn">backend/</span><span class="ow">Voz · S1</span><span class="carve">app/agents/gentle_dot.py · tú</span></div>
+        <div class="s1"><span class="fn">tools/</span><span class="ow">Voz · S1</span></div>
+        <div class="s2"><span class="fn">host/</span><span class="ow">Agente y pantalla · S2 · tú</span></div>
+        <div class="sh"><span class="fn">docs/ · README.md</span><span class="ow">Compartidos: los aprueban ambas pistas</span></div>
+      </div>
+    </div>
+    <div class="split">
+      <div class="c-mio"><h3 class="fg">Tú · S2 · Agente y pantalla</h3><ul>
+        <li><b>P1</b> · conectar la TUI al backend</li>
+        <li><b>P2</b> · mejorar la presentación de la TUI</li>
+        <li><b>P3</b> · el daemon de Gentle Dot como servicio</li>
+        <li><b>P4</b> · el adaptador de tareas largas</li>
+        <li>Un solo archivo fuera de <code>host/</code>: <code>gentle_dot.py</code>, que aún no existe; lo creas en P4</li></ul></div>
+      <div><h3>Tu compañero · S1 · Voz</h3><ul>
+        <li><b>V1</b> · transcripción real (STT)</li>
+        <li><b>V2</b> · síntesis de voz real (TTS)</li>
+        <li><b>V3</b> · camino rápido y catálogo</li>
+        <li><b>V4</b> · motor de la charla de voz</li>
+        <li><b>V5</b> · <code>turn_error</code>, <code>turn_stage</code> y la respuesta <code>409</code></li></ul></div>
+    </div>
+    <div>
+      <span class="lbl">Antes de empezar cada tarea, tres preguntas</span>
+      <div class="qs" style="margin-top:2mm">
+        <div><h3>¿Todo lo que voy a tocar está en mis carpetas?</h3><p>Si no, habla primero con la otra pista.</p></div>
+        <div><h3>¿Cambio un campo, un evento o un endpoint de un contrato?</h3><p>Si sí, primero un pull request que cambie solo <code>docs/contratos.md</code>.</p></div>
+        <div><h3>¿Mi rama sale del <code>main</code> actual?</h3><p>Actualízala antes de abrir el pull request (<a class="see" href="#git">p. 15</a>).</p></div>
+      </div>
+    </div>
+    <p class="pull c-mio">Nadie espera a nadie: P1 y P2 se prueban con el simulador del ESP32, sin placa y sin el trabajo de S1.</p>
+  </div>
+  <div class="foot"><span>09 · Mi trabajo · fuente: D21, docs/tareas.md, .github/CODEOWNERS</span><nav><a href="#mapa">Índice</a><a href="#p1">Siguiente</a></nav></div>
+</section>
+
+<!-- ============ 10 · P1 ============ -->
+<section class="page c-mio" id="p1">
+  <div class="mast"><span class="kicker"><span class="cat">Mi trabajo</span> · tarea P1 de 4</span><span class="folio">10 / 18</span></div>
+  <div class="series"><a class="on" href="#p1">P1 · TUI y backend</a><a href="#p2">P2 · La TUI</a><a href="#p3">P3 · El servicio</a><a href="#p4">P4 · El adaptador</a></div>
+  <div class="head">
+    <h2>Lo que la TUI <em>va a escuchar</em></h2>
+    <p class="lead">En P1 la TUI abre una segunda conexión, ahora al WebSocket del backend, y muestra el estado del ESP32 y los turnos. Estos son los mensajes reales, en el orden en que llegan.</p>
+  </div>
+  <div class="body">
+    <div class="anno">
+      <div class="code"><span class="cm"># la TUI se conecta como cliente</span>
+<span class="hl">ws://127.0.0.1:8000/api/v1/ws<i class="mk">1</i></span>
+<span>    ?token=dev-host-token</span>
+<span class="cm"># al conectar</span>
+<span class="hl">{"type": "esp32_snapshot", "devices": []}<i class="mk">2</i></span>
+<span class="cm"># en cada latido del dispositivo</span>
+<span class="hl">{"type": "esp32_state",<i class="mk">3</i></span>
+<span> "device_id": "esp32-s3",</span>
+<span> "state": "recording", "rssi": -50,</span>
+<span> "ip": "127.0.0.1", "online": true,</span>
+<span> "ts": 1763480402.31}</span>
+<span class="cm"># llega el audio: empieza el turno</span>
+<span class="hl">{"type": "turn_started",<i class="mk">4</i></span>
+<span> "turn_id": "9f2c…", "device_id": "esp32-s3",</span>
+<span> "ts": 1763480403.02}</span>
+<span class="cm"># una acción del turno (contrato C4)</span>
+<span>{"type": "action", "device_id": "esp32-s3",</span>
+<span> "action": {"type": "media_key",</span>
+<span>            "value": "play_pause"}, "ts": …}</span>
+<span class="cm"># cierre del turno</span>
+<span>{"type": "turn_done", "turn_id": "9f2c…",</span>
+<span> "lane": "chat", "total_ms": 3.4,</span>
+<span> "reply_text": "En orden, señor.", "ts": …}</span>
+<span class="cm"># pendientes (V5): turn_stage, turn_error<i class="mk">5</i></span></div>
+      <div class="notes-col"><ol>
+        <li><span>El token sale de <code>JARVIS_HOST_TOKEN</code>; en desarrollo, <code>dev-host-token</code>. Con uno incorrecto el backend cierra con <code>4401</code>.</span></li>
+        <li><span>La foto inicial: la lista de dispositivos conocidos. Vacía si ningún latido llegó todavía. Úsala para llenar el encabezado de entrada.</span></li>
+        <li><span>Llega en cada latido y cuando el ESP32 pasa a <code>online: false</code> (15 s sin señal). <code>state</code> es uno de los cinco estados.</span></li>
+        <li><span>El mismo <code>turn_id</code> une <code>turn_started</code>, <code>action</code> y <code>turn_done</code>. Hoy <code>turn_done</code> trae siempre <code>"chat"</code> y la frase de prueba.</span></li>
+        <li><span>Aún no existen. Tu código debe ignorar tipos y campos desconocidos, para no romperse cuando aparezcan.</span></li>
+      </ol>
+      <p style="margin-top:2mm"><b>Detalle técnico:</b> el backend envía el JSON en tramas <b>binarias</b> (bytes UTF-8), sin espacios. Hay que decodificarlas antes de leerlas; el <code>_decode</code> de <code>client.py</code> ya acepta bytes.</p></div>
+    </div>
+    <div class="cmd stack">
+      <div class="term"><span class="cm"># terminal 1 · el backend</span>
+<span class="p">$</span> cd backend &amp;&amp; .venv/bin/uvicorn app.main:app --port 8000
+<span class="cm"># terminal 2 · tu TUI (la opción del backend la defines en P1)</span>
+<span class="p">$</span> cd host &amp;&amp; python -m jarvis.tui
+<span class="cm"># terminal 3 · un turno simulado</span>
+<span class="p">$</span> python tools/sim_device.py --url http://127.0.0.1:8000 --token dev-jarvis-token</div>
+      <div><h3>Cómo probarlo hoy, sin placa</h3><p>El simulador hace un turno completo como el ESP32: latidos <code>idle → recording → thinking</code>, envía un tono, luego <code>speaking → idle</code>. Ves llegar todos los eventos de arriba.</p></div>
+    </div>
+    <div class="ready"><span class="lbl">Listo cuando</span><p>La TUI muestra el estado del ESP32 y los turnos usando el simulador.</p></div>
+  </div>
+  <div class="foot"><span>10 · Mi trabajo · fuente: C2, main.py, sim_device.py · ts y turn_id ilustrativos</span><nav><a href="#mapa">Índice</a><a href="#p2">Siguiente</a></nav></div>
+</section>
+
+<!-- ============ 11 · P2 ============ -->
+<section class="page c-mio" id="p2">
+  <div class="mast"><span class="kicker"><span class="cat">Mi trabajo</span> · tarea P2 de 4</span><span class="folio">11 / 18</span></div>
+  <div class="series"><a href="#p1">P1 · TUI y backend</a><a class="on" href="#p2">P2 · La TUI</a><a href="#p3">P3 · El servicio</a><a href="#p4">P4 · El adaptador</a></div>
+  <div class="head">
+    <h2>Una ventana hecha <em>de texto</em></h2>
+    <p class="lead">En P2 mejoras cómo se ve la TUI. Antes conviene saber de qué piezas está hecha y por qué puede escuchar y dibujar al mismo tiempo.</p>
+  </div>
+  <div class="body">
+    <div class="cols-2">
+      <p id="c-tui"><b>TUI</b> (interfaz de usuario de texto): una aplicación con ventanas, paneles y teclas que se dibuja dentro de la terminal, con caracteres en lugar de píxeles.</p>
+      <p><b>Textual</b> es la biblioteca de Python con la que está hecha la de Jarvis. Tú describes la pantalla con piezas y Textual las dibuja y atiende el teclado.</p>
+      <p id="c-widget"><b>Widget</b><span class="tip">TIP</span>: cada pieza de la pantalla. Un texto fijo es un <code>Static</code>; una caja para escribir, un <code>Input</code>; un registro que crece hacia abajo, un <code>RichLog</code>. Se acomodan con contenedores como <code>Horizontal</code>.</p>
+      <p id="c-async"><b>Asíncrono</b><span class="tip">TIP</span>: un estilo de programa que no se queda congelado esperando. Mientras espera un mensaje de la red, sigue dibujando y atendiendo teclas. La TUI ya lo hace: lanza la conexión al daemon como una tarea aparte con <code>asyncio.create_task</code>. En P1 tendrás dos tareas así, una por conexión.</p>
+    </div>
+    <div>
+      <div class="screen">
+        <div class="row bar"><span class="g">AGENT IDLE</span> │ <span class="g">LINK CONNECTED</span> │ <span class="d">modelo</span> │ <span class="d">título de la conversación</span></div>
+        <div class="row bar new"><span class="g">ESP32 ● idle</span>   <span class="d">← propuesta (docs/tui.md); offline: </span><span class="r">ESP32 ○ offline</span></div>
+        <div class="row d">connected to ws://127.0.0.1:4317/ws</div>
+        <div class="bodyw">
+          <div>You: abre firefox
+
+Jarvis: Listo, abrí Firefox.
+
+You: ¿qué hora es?
+
+Jarvis: Son las once y cuarto.</div>
+          <div><span class="d">12:00:01</span> <span class="d">connected to ws://…</span>
+<span class="d">12:00:09</span> sent: abre firefox
+<span class="d">12:00:10</span> <span class="y">app</span> open firefox — <span class="g">done</span>
+<span class="d">12:00:31</span> <span class="y">the desktop app is</span>
+<span class="y">         asking: … (answer it there)</span></div>
+        </div>
+        <div class="row c">Message Jarvis — Enter sends, Ctrl+A stops the answer</div>
+        <div class="row bar d">^a Abort   ^q Quit</div>
+      </div>
+      <p class="fig-cap">Boceto de la TUI actual (<code>host/jarvis/tui.py</code>); los mensajes son un ejemplo ilustrativo. La línea punteada en rojo aún no existe.</p>
+    </div>
+    <div class="callouts">
+      <div><b>Línea de estado</b><code>Static #status</code>: estado del agente, de la conexión, modelo y cola.</div>
+      <div><b>Línea de detalle</b><code>Static #detail</code>: el último mensaje de la conexión, por ejemplo un token rechazado.</div>
+      <div><b>Conversación</b><code>VerticalScroll #conversation</code>: tus mensajes y la respuesta, que llega en trozos.</div>
+      <div><b>Registro de acciones</b><code>RichLog #actions</code>: lo que hizo el agente, avisos y errores, con hora.</div>
+      <div><b>Entrada</b><code>Input #prompt</code>: Enter envía. Ctrl+A detiene la respuesta; Ctrl+Q sale.</div>
+      <div><b>Lo que no hace</b>No responde las aprobaciones (<code>ask</code>): solo avisa que hay una esperando.</div>
+    </div>
+    <div class="ready"><span class="lbl">Listo cuando</span><p>Estado, conversación y acciones se leen de un vistazo.</p></div>
+  </div>
+  <div class="foot"><span>11 · Mi trabajo · fuente: host/jarvis/tui.py, host/README.md, docs/tui.md</span><nav><a href="#mapa">Índice</a><a href="#p3">Siguiente</a></nav></div>
+</section>
+
+<!-- ============ 12 · P3 ============ -->
+<section class="page c-mio" id="p3">
+  <div class="mast"><span class="kicker"><span class="cat">Mi trabajo</span> · tarea P3 de 4</span><span class="folio">12 / 18</span></div>
+  <div class="series"><a href="#p1">P1 · TUI y backend</a><a href="#p2">P2 · La TUI</a><a class="on" href="#p3">P3 · El servicio</a><a href="#p4">P4 · El adaptador</a></div>
+  <div class="head">
+    <h2>Que el daemon <em>arranque solo</em></h2>
+    <p class="lead">Hoy el daemon de Gentle Dot se lanza a mano o con su aplicación de escritorio. En P3 lo dejas corriendo en segundo plano como servicio, sin esa aplicación.</p>
+  </div>
+  <div class="body">
+    <div class="cols-2">
+      <p id="c-systemd"><b>systemd</b><span class="tip">TIP</span> es el programa de Arch que arranca y vigila los servicios. Cada servicio se describe en un archivo de texto llamado <b>unidad</b>. Una unidad <i>de usuario</i> vive en tu carpeta personal y corre con tus permisos, sin <code>sudo</code>.</p>
+      <p>Lo que sabemos, leído en el código de Gentle Dot y <b>no probado</b>: el punto de entrada es <code>packages/daemon/src/cli.ts</code>, necesita Node 24 o superior, y el proyecto original <b>no trae una unidad de systemd</b>: hay que escribirla. Se usa el daemon original, sin modificar y fijado a una versión.</p>
+    </div>
+    <div class="cmd">
+      <div class="sketch"><span class="warn">Boceto por comprobar</span>
+        <div class="term"><span class="cm"># ~/.config/systemd/user/gentle-dot.service</span>
+[Unit]
+Description=Gentle Dot daemon (Jarvis)
+
+[Service]
+<span class="cm"># POR COMPROBAR: cómo se lanza cli.ts</span>
+<span class="cm"># y la ruta real del repositorio fijado</span>
+<span class="hl">ExecStart=/usr/bin/node \
+  %h/src/gentle-dot/packages/daemon/src/cli.ts</span>
+WorkingDirectory=%h/src/gentle-dot
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target</div></div>
+      <div><h3>Qué dice cada parte</h3><p><code>[Unit]</code> describe el servicio. <code>[Service]</code> dice qué ejecutar; <code>%h</code> es tu carpeta personal y la ruta es un ejemplo. <code>Restart=on-failure</code> lo vuelve a lanzar si se cae. <code>[Install]</code> lo engancha al inicio de tu sesión.</p>
+        <p style="margin-top:2mm">La línea <code>ExecStart</code> es la duda principal: no sabemos todavía si <code>cli.ts</code> se ejecuta directo con Node o si hay que compilarlo antes.</p></div>
+    </div>
+    <div class="cmd">
+      <div class="term"><span class="cm"># 1 · ¿Node 24 o más?</span>
+<span class="p">$</span> node --version
+<span class="cm"># 2 · releer unidades y activar</span>
+<span class="p">$</span> systemctl --user daemon-reload
+<span class="p">$</span> systemctl --user enable --now gentle-dot
+<span class="cm"># 3 · estado y registro</span>
+<span class="p">$</span> systemctl --user status gentle-dot
+<span class="p">$</span> journalctl --user -u gentle-dot -f
+<span class="cm"># 4 · ¿escucha? ¿hay token?</span>
+<span class="p">$</span> ss -ltn | grep 4317
+<span class="p">$</span> ls -l ~/.gentle-dot/token
+<span class="cm"># 5 · la TUI se conecta</span>
+<span class="p">$</span> cd host &amp;&amp; python -m jarvis.tui</div>
+      <div><h3>Cómo comprobarlo, en orden</h3><p>Primero la versión de Node. Luego activas el servicio y miras su estado y su registro. Si el puerto 4317 escucha y existe el token, abre la TUI: la línea de estado debe decir <code>LINK CONNECTED</code>.</p>
+        <p style="margin-top:2mm">Si dice <code>UNAUTHORIZED</code>, el token no coincide; si dice <code>DISCONNECTED</code>, el daemon no está escuchando.</p></div>
+    </div>
+    <div class="ready"><span class="lbl">Listo cuando</span><p>El daemon arranca solo, sin la aplicación de escritorio, y la TUI se conecta.</p></div>
+  </div>
+  <div class="foot"><span>12 · Mi trabajo · fuente: D1 («sin verificar») · systemd: TIP</span><nav><a href="#mapa">Índice</a><a href="#p4">Siguiente</a></nav></div>
+</section>
+
+<!-- ============ 13 · P4 ============ -->
+<section class="page c-mio" id="p4">
+  <div class="mast"><span class="kicker"><span class="cat">Mi trabajo</span> · tarea P4 de 4</span><span class="folio">13 / 18</span></div>
+  <div class="series"><a href="#p1">P1 · TUI y backend</a><a href="#p2">P2 · La TUI</a><a href="#p3">P3 · El servicio</a><a class="on" href="#p4">P4 · El adaptador</a></div>
+  <div class="head">
+    <h2>Un enchufe entre <em>dos idiomas</em></h2>
+    <p class="lead">El backend sabe pedirle algo a «un agente». El daemon habla su propio protocolo. Tu adaptador traduce de uno al otro.</p>
+  </div>
+  <div class="body">
+    <div class="iface">
+      <div class="c-con" id="c-interfaz"><h3 class="fg">Interfaz</h3><p>Una lista de métodos que una pieza promete tener. En Python, un <code>Protocol</code>. El <code>Agent</code> de C3 pide <code>reply</code>, <code>abort</code> y <code>reset</code>.</p></div>
+      <div class="c-con" id="c-adaptador"><h3 class="fg">Adaptador</h3><p>El patrón<span class="tip">TIP</span> de una pieza que cumple una interfaz por fuera y por dentro llama a otra cosa. Como el adaptador de un enchufe: no cambia ni la pared ni el aparato.</p></div>
+      <div class="c-mio"><h3 class="fg">Para qué sirve</h3><p>Si el daemon falla o cambia, se reemplaza el adaptador por otro agente sin tocar el resto del backend. El riesgo queda en un solo archivo.</p></div>
+    </div>
+    <div class="sheet">
+      <svg class="dg" viewBox="0 0 600 330" role="img" aria-label="Secuencia de mensajes del adaptador">
+        <defs><marker id="ah3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#141414"/></marker>
+        <marker id="ah3r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#C8102E"/></marker></defs>
+        <rect x="20" y="10" width="120" height="26" fill="#EFE8DC"/><text x="30" y="27" class="t-b">Backend (S1)</text>
+        <rect x="230" y="10" width="140" height="26" fill="#C8102E"/><text x="240" y="27" class="t-b t-w">Adaptador (tú)</text>
+        <rect x="460" y="10" width="120" height="26" fill="#1D4E89"/><text x="470" y="27" class="t-b t-w">Daemon :4317</text>
+        <path d="M80 36 V322 M300 36 V322 M520 36 V322" class="ln-d"/>
+        <g class="msgs">
+          <path d="M80 56 H298" class="ln" marker-end="url(#ah3)"/><text x="88" y="51" class="t-mono">reply(text, turn_id=…)</text>
+          <path d="M300 80 H518" class="ln" style="stroke:#C8102E" marker-end="url(#ah3r)"/><text x="308" y="75" class="t-mono">hello {token, protocol: 1}</text>
+          <path d="M520 102 H302" class="ln" marker-end="url(#ah3)"/><text x="330" y="97" class="t-mono">ready {agentState, model…}</text>
+          <path d="M300 126 H518" class="ln" style="stroke:#C8102E" marker-end="url(#ah3r)"/><text x="308" y="121" class="t-mono">send {text}</text>
+          <path d="M520 148 H302" class="ln" marker-end="url(#ah3)"/><text x="330" y="143" class="t-mono">agent_state {state}</text>
+          <path d="M520 172 H302" class="ln" marker-end="url(#ah3)"/><text x="330" y="167" class="t-mono">message_delta {delta}  × n</text>
+          <path d="M298 190 H82" class="ln" marker-end="url(#ah3)"/><text x="96" y="185" class="t-mono">yield "primera frase."</text>
+          <path d="M520 214 H302" class="ln" marker-end="url(#ah3)"/><text x="330" y="209" class="t-mono">ask {requestId, …}</text>
+          <path d="M300 238 H518" class="ln" style="stroke:#C8102E;stroke-dasharray:4 3" marker-end="url(#ah3r)"/><text x="308" y="233" class="t-mono">ui_response {requestId, cancelled}</text>
+          <path d="M520 262 H302" class="ln" marker-end="url(#ah3)"/><text x="330" y="257" class="t-mono">message_done {text}</text>
+          <path d="M298 282 H82" class="ln" marker-end="url(#ah3)"/><text x="96" y="277" class="t-mono">fin de los trozos</text>
+          <path d="M80 308 H298" class="ln" marker-end="url(#ah3)"/><text x="88" y="303" class="t-mono">abort()</text>
+          <path d="M300 308 H518" class="ln" style="stroke:#C8102E" marker-end="url(#ah3r)"/><text x="308" y="303" class="t-mono">{"type": "abort"}</text>
+        </g>
+        <text x="8" y="80" class="t-mut">al conectar</text>
+        <text x="8" y="238" class="t-mut">D8: niega</text>
+        <text x="8" y="296" class="t-mut">si cortan</text>
+      </svg>
+      <div class="sheet-title"><div><span class="lbl">Lámina</span>El adaptador traduce <code>Agent</code> (C3) al protocolo v1 del daemon. En rojo, lo que envía tu código.</div><div><span class="lbl">Archivo</span><code>agents/gentle_dot.py</code></div><div><span class="lbl">Estado</span>pendiente</div></div>
+    </div>
+    <p>El adaptador entrega la respuesta en <b>trozos</b> (por ejemplo, una frase cada uno) para que el backend sintetice la primera mientras llega el resto. Si el daemon pide una aprobación (<code>ask</code>) durante un turno de voz, Jarvis la niega y lo dice en voz alta (D8). La forma de <code>ui_response</code> no está en este repositorio: hay que comprobarla en el código de Gentle Dot. Qué hace <code>reset()</code> con una conversación única y global está por definir.</p>
+    <div class="ready"><span class="lbl">Listo cuando</span><p>Cumple la interfaz de agente del contrato C3 y pasa sus pruebas con un daemon real.</p></div>
+  </div>
+  <div class="foot"><span>13 · Mi trabajo · fuente: C3, backend/app/ports.py, host/jarvis/client.py, D1, D8</span><nav><a href="#mapa">Índice</a><a href="#herramientas">Siguiente</a></nav></div>
+</section>
+
+<!-- ============ 14 · Herramientas ============ -->
+<section class="page c-her" id="herramientas">
+  <div class="mast"><span class="kicker"><span class="cat">Herramientas</span> · la caja</span><span class="folio">14 / 18</span></div>
+  <div class="head">
+    <h2>Ocho herramientas, <em>una frase cada una</em></h2>
+    <p class="lead">Qué es, para qué la usas y en qué tarea aparece. No hace falta dominarlas antes de empezar: basta con saber qué problema resuelve cada una.</p>
+  </div>
+  <div class="body">
+    <div class="icon-grid">
+      <div class="tool"><svg class="icon"><use href="#i-file-code"/></svg><h3>Python 3.11+</h3><p class="use">El lenguaje de la TUI, del backend y del adaptador.</p><span class="where">P1 · P2 · P4</span><div class="term">python -m venv .venv</div></div>
+      <div class="tool"><svg class="icon"><use href="#i-app-window"/></svg><h3>Textual</h3><p class="use">Biblioteca que dibuja la TUI con widgets y atiende el teclado.</p><span class="where">P2 · host/requirements.txt</span><div class="term">textual&gt;=0.79</div></div>
+      <div class="tool"><svg class="icon"><use href="#i-cable"/></svg><h3>websockets</h3><p class="use">Biblioteca que abre y mantiene las conexiones WebSocket.</p><span class="where">P1 · P4 · host/requirements.txt</span><div class="term">websockets&gt;=13.0</div></div>
+      <div class="tool"><svg class="icon"><use href="#i-workflow"/></svg><h3>asyncio<span class="tip">TIP</span></h3><p class="use">La parte de Python que permite esperar varias cosas a la vez sin congelarse.</p><span class="where">P1 · P4</span><div class="term">asyncio.create_task(…)</div></div>
+      <div class="tool"><svg class="icon"><use href="#i-flask-conical"/></svg><h3>pytest</h3><p class="use">Ejecuta las pruebas automáticas. P4 se da por listo cuando sus pruebas pasan.</p><span class="where">P4 · backend/requirements-dev.txt</span><div class="term">python -m pytest tests -q</div></div>
+      <div class="tool"><svg class="icon"><use href="#i-server-cog"/></svg><h3>systemd<span class="tip">TIP</span></h3><p class="use">Arranca y vigila servicios. Mantiene vivo al daemon.</p><span class="where">P3 · boceto por comprobar</span><div class="term">systemctl --user status</div></div>
+      <div class="tool"><svg class="icon"><use href="#i-cpu"/></svg><h3>Simulador</h3><p class="use">Hace de ESP32: latidos, un audio y la descarga de la respuesta.</p><span class="where">P1 · P2 · tools/sim_device.py</span><div class="term">python tools/sim_device.py</div></div>
+      <div class="tool"><svg class="icon"><use href="#i-server"/></svg><h3>uvicorn</h3><p class="use">Lanza el backend (FastAPI) en el puerto 8000 para probar contra él.</p><span class="where">P1 · backend/README.md</span><div class="term">uvicorn app.main:app</div></div>
+    </div>
+    <div class="rule-box"><h3>Un entorno por carpeta</h3><p><code>host/</code> y <code>backend/</code> tienen cada una su propio entorno virtual (<code>.venv</code>) y su lista de dependencias. Instala con <code>pip install -r requirements.txt</code> dentro de cada carpeta; no mezcles los dos entornos.</p></div>
+    <p class="pull c-her">No incluido a propósito: control de pantalla y cursor por el agente. Queda fuera de la demostración y solo se intenta al final, si sobra tiempo (D20).</p>
+  </div>
+  <div class="foot"><span>14 · Herramientas · fuente: requirements, README, D20 · iconos Lucide</span><nav><a href="#mapa">Índice</a><a href="#git">Siguiente</a></nav></div>
+</section>
+
+<!-- ============ 15 · Flujo con Git ============ -->
+<section class="page c-her" id="git">
+  <div class="mast"><span class="kicker"><span class="cat">Herramientas</span> · flujo con Git</span><span class="folio">15 / 18</span></div>
+  <div class="head">
+    <h2>Del primer cambio <em>a main</em>, en seis pasos</h2>
+    <p class="lead">Nadie envía directo a <code>main</code>. Cada tarea vive en su rama y entra por un pull request que otra persona revisa.</p>
+  </div>
+  <div class="body">
+    <div class="defs">
+      <div class="c-her" id="c-rama"><b class="fg">Rama</b>Una línea de trabajo aparte. Tus commits no afectan a <code>main</code> hasta que se fusionan.</div>
+      <div class="c-her" id="c-pr"><b class="fg">Pull request</b>Una solicitud para fusionar tu rama en <code>main</code>, con los cambios a la vista para revisarlos.</div>
+      <div class="c-her"><b class="fg">Revisión</b>Otra persona lee el cambio y lo aprueba o pide arreglos antes de fusionar.</div>
+      <div class="c-her" id="c-owners"><b class="fg">Code owners</b>El archivo <code>.github/CODEOWNERS</code> dice quién es dueño de cada carpeta; GitHub le pide revisión.</div>
+    </div>
+    <div class="stairs">
+      <div class="stair" style="height:52%"><span class="n">1</span><h3>Actualiza main</h3><p class="d">Parte siempre de lo último.</p><div class="term">git switch main
+git pull</div></div>
+      <div class="stair" style="height:60%"><span class="n">2</span><h3>Crea tu rama</h3><p class="d">Un nombre que diga la tarea.</p><div class="term">git switch -c feat/tui-ws</div></div>
+      <div class="stair mine" style="height:68%"><span class="n">3</span><h3>Trabaja y guarda</h3><p class="d">Commits pequeños, solo en tus carpetas.</p><div class="term">git add host/
+git commit</div></div>
+      <div class="stair" style="height:77%"><span class="n">4</span><h3>Sube y abre</h3><p class="d">Sube la rama y abre el pull request en GitHub.</p><div class="term">git push -u origin feat/tui-ws</div></div>
+      <div class="stair" style="height:88%"><span class="n">5</span><h3>Revisión</h3><p class="d">Si tocas una carpeta ajena, GitHub pide revisión a su dueño. Los documentos compartidos piden a ambos.</p></div>
+      <div class="stair" style="height:100%"><span class="n">6</span><h3>Fusiona</h3><p class="d">Con la revisión aprobada, el cambio entra en <code>main</code>. Borra la rama y vuelve al paso 1.</p></div>
+    </div>
+    <div class="grid-2">
+      <div class="rule-box"><h3>Un contrato, dos pull requests</h3><p>Si cambias un campo o un evento de <code>docs/contratos.md</code>: primero un pull request solo con el documento, aprobado por la otra pista; después el del código.</p></div>
+      <div class="rule-box"><h3>Qué dice tu CODEOWNERS</h3><p><code>/host/</code> y <code>gentle_dot.py</code> son tuyos; <code>/backend/</code> y <code>/tools/</code>, de S1. Para todo lo demás, el patrón <code>*</code> pide a los dos.</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>15 · Herramientas · fuente: D21, tareas.md, CODEOWNERS · rama de ejemplo</span><nav><a href="#mapa">Índice</a><a href="#riesgos">Siguiente</a></nav></div>
+</section>
+
+<!-- ============ 16 · Lo que no está probado ============ -->
+<section class="page c-mio" id="riesgos">
+  <div class="mast"><span class="kicker"><span class="cat">Mi trabajo</span> · riesgos abiertos</span><span class="folio">16 / 18</span></div>
+  <div class="head">
+    <h2>Lo que <em>no está probado</em></h2>
+    <p class="lead">Las dudas concretas de tu pista, ordenadas por riesgo. El nivel es una estimación de esta guía, no una medición.</p>
+  </div>
+  <div class="body">
+    <div class="risks">
+      <div class="risk"><div><span class="lvl alto">Alto</span><div class="track"><div class="fill" style="width:100%"></div></div></div><div><h3>El daemon como servicio nunca se arrancó así</h3><p>Se leyó en el código (<code>cli.ts</code>, Node 24+); no se probó. El proyecto original no trae unidad de systemd y la de la <a class="see" href="#p3">p. 12</a> es un boceto.</p><span class="do">empieza P3 temprano y anota la versión exacta que funciona.</span></div></div>
+      <div class="risk"><div><span class="lvl alto">Alto</span><div class="track"><div class="fill" style="width:92%"></div></div></div><div><h3>Una sola conversación, global</h3><p>El adaptador depende de un daemon con un agente y una conversación para todos: no trabaja en paralelo, cambiar de conversación aborta el turno y sus instrucciones son globales.</p><span class="do">una tarea a la vez; qué pasa con un segundo pedido sigue abierto (D14).</span></div></div>
+      <div class="risk"><div><span class="lvl med">Medio</span><div class="track med"><div class="fill" style="width:66%"></div></div></div><div><h3>Protocolo copiado, no acordado</h3><p>El protocolo v1 se tomó del código de Gentle Dot, no de un contrato. Un cambio allí rompe el cliente; si sube la versión, el daemon cierra con <code>4400</code>.</p><span class="do">fija la versión del daemon y deja todo el protocolo en un solo módulo.</span></div></div>
+      <div class="risk"><div><span class="lvl med">Medio</span><div class="track med"><div class="fill" style="width:58%"></div></div></div><div><h3>Dos conexiones a la vez en la TUI</h3><p>La TUI nunca mantuvo dos conexiones (daemon y backend). Es nuevo: cada una necesita su reconexión y su indicador, y la caída de una no debe tumbar la otra.</p><span class="do">una tarea asíncrona por conexión, probada con cada servicio apagado.</span></div></div>
+      <div class="risk"><div><span class="lvl med">Medio</span><div class="track med"><div class="fill" style="width:52%"></div></div></div><div><h3>Un turno fallido nunca se cierra</h3><p><code>turn_error</code> está pendiente (tarea V5 de S1). Si una etapa falla, la TUI ve <code>turn_started</code> y nunca un cierre.</p><span class="do">sugerencia: marca el turno como abierto y muestra cuánto lleva.</span></div></div>
+      <div class="risk"><div><span class="lvl bajo">Bajo</span><div class="track bajo"><div class="fill" style="width:30%"></div></div></div><div><h3>La respuesta a un <code>ask</code> no está en este repositorio</h3><p><code>client.py</code> no envía <code>ui_response</code>; su forma viene del protocolo de Gentle Dot y nadie la usó aquí.</p><span class="do">léela en el código de la versión fijada antes de P4.</span></div></div>
+    </div>
+    <div class="rule-box"><h3>Lo que sí existe hoy en el código</h3><p>El cliente del daemon con reconexión (<code>host/jarvis/client.py</code>), la TUI (<code>tui.py</code>), el backend con etapas de prueba y los eventos <code>esp32_snapshot</code>, <code>esp32_state</code>, <code>action</code>, <code>turn_started</code> y <code>turn_done</code>, la interfaz <code>Agent</code> en <code>ports.py</code> y el simulador del ESP32. Sobre esa base se construye tu pista.</p></div>
+  </div>
+  <div class="foot"><span>16 · Mi trabajo · fuente: D1, D14, D9, C2, docs/tui.md</span><nav><a href="#mapa">Índice</a><a href="#quiz">Siguiente</a></nav></div>
+</section>
+
+<!-- ============ 17 · Autoevaluación ============ -->
+<section class="page" id="quiz">
+  <div class="mast"><span class="kicker">Repaso · autoevaluación</span><span class="folio">17 / 18</span></div>
+  <div class="head">
+    <h2>Ocho preguntas <em>para comprobarte</em></h2>
+    <p class="lead">Responde en voz alta o en papel, sin mirar. Después toca la pregunta: te lleva a la página con la respuesta.</p>
+  </div>
+  <div class="body">
+    <div class="quiz">
+      <a class="q c-con" href="#c-daemon"><span class="num">01</span><span><p>¿Qué diferencia a un daemon de un programa que lanzas en la terminal, y qué pasa al cerrarla?</p><span class="hint">Piensa en quién lo mantiene vivo.</span><span class="go">Respuesta · p. 05</span></span></a>
+      <a class="q c-con" href="#c-ws"><span class="num">02</span><span><p>¿Por qué la TUI usa WebSocket, y no HTTP, para enterarse del estado del ESP32?</p><span class="hint">Piensa en quién habla primero cuando algo cambia.</span><span class="go">Respuesta · p. 06</span></span></a>
+      <a class="q c-sis" href="#carriles"><span class="num">03</span><span><p>¿Por qué hay dos motores de agente y no solo el daemon de Gentle Dot?</p><span class="hint">Son tres límites del daemon; nombra al menos dos.</span><span class="go">Respuesta · p. 07</span></span></a>
+      <a class="q c-sis" href="#contratos"><span class="num">04</span><span><p>¿Qué contratos te tocan y en qué tarea usas cada uno?</p><span class="hint">Son tres de los cuatro.</span><span class="go">Respuesta · p. 08</span></span></a>
+      <a class="q c-mio" href="#pista"><span class="num">05</span><span><p>¿Cuáles son las tres preguntas antes de empezar una tarea?</p><span class="hint">Carpetas, contratos y rama.</span><span class="go">Respuesta · p. 09</span></span></a>
+      <a class="q c-mio" href="#p1"><span class="num">06</span><span><p>¿Qué evento recibe la TUI apenas se conecta al backend, y cuál cierra un turno?</p><span class="hint">Uno es una «foto», el otro lleva lane.</span><span class="go">Respuesta · p. 10</span></span></a>
+      <a class="q c-mio" href="#p3"><span class="num">07</span><span><p>¿Qué parte de P3 no está probada, y con qué comandos lo compruebas?</p><span class="hint">Busca la línea marcada «por comprobar».</span><span class="go">Respuesta · p. 12</span></span></a>
+      <a class="q c-mio" href="#p4"><span class="num">08</span><span><p>¿Qué envía el adaptador al daemon cuando el backend llama a <code>abort()</code>?</p><span class="hint">Es el mensaje más corto del protocolo.</span><span class="go">Respuesta · p. 13</span></span></a>
+    </div>
+    <div>
+      <span class="lbl">Cuándo repasar · repaso espaciado</span>
+      <div class="spaced" style="margin-top:1.6mm">
+        <div><b>Hoy</b>Lee la guía completa una vez.</div>
+        <div><b>Día 1</b>Responde las ocho preguntas sin mirar.</div>
+        <div><b>Día 3</b>Dibuja de memoria el sistema de la p. 03.</div>
+        <div><b>Día 7</b>Explica un turno (p. 04) en voz alta.</div>
+        <div><b>Día 14</b>Repite las preguntas que fallaste.</div>
+      </div>
+    </div>
+    <p class="pull c-mio">Si una respuesta no te sale, no avances con esa tarea: vuelve a su página y pregunta lo que siga sin cerrar.</p>
+  </div>
+  <div class="foot"><span>17 · Repaso</span><nav><a href="#mapa">Índice</a><a href="#glosario">Siguiente</a></nav></div>
+</section>
+
+<!-- ============ 18 · Glosario y resumen ============ -->
+<section class="page" id="glosario">
+  <div class="mast"><span class="kicker">Repaso · glosario</span><span class="folio">18 / 18</span></div>
+  <div class="head">
+    <h2>Todo en <em>una hoja</em></h2>
+    <p class="lead">Cada término lleva a la página que lo explica. El color es su categoría.</p>
+  </div>
+  <div class="body">
+    <div class="gloss">
+      <div class="gl c-con"><b>Adaptador</b><a href="#c-adaptador">p. 13</a><span>Pieza que cumple una interfaz y por dentro llama a otra cosa.</span></div>
+      <div class="gl c-con"><b>Asíncrono <span class="tip">TIP</span></b><a href="#c-async">p. 11</a><span>Programa que sigue trabajando mientras espera la red.</span></div>
+      <div class="gl c-sis"><b>Carril</b><a href="#carriles">p. 07</a><span>Camino de una orden: rápido, charla o tarea larga.</span></div>
+      <div class="gl c-con"><b>Cliente y servidor <span class="tip">TIP</span></b><a href="#c-cliente">p. 05</a><span>Papeles en una conexión: uno pide, el otro espera y responde.</span></div>
+      <div class="gl c-her"><b>Code owners</b><a href="#c-owners">p. 15</a><span>Dueños por carpeta; GitHub les pide revisión.</span></div>
+      <div class="gl c-sis"><b>Contrato</b><a href="#contratos">p. 08</a><span>Promesa escrita sobre la forma de los mensajes entre dos partes.</span></div>
+      <div class="gl c-con"><b>Daemon o servicio</b><a href="#c-daemon">p. 05</a><span>Proceso en segundo plano, sin ventana, que espera pedidos.</span></div>
+      <div class="gl c-con"><b>Evento</b><a href="#c-evento">p. 06</a><span>Mensaje que avisa que algo pasó; su <code>type</code> dice qué.</span></div>
+      <div class="gl c-con"><b>HTTP</b><a href="#c-http">p. 06</a><span>Un pedido y una respuesta por vez.</span></div>
+      <div class="gl c-con"><b>Interfaz</b><a href="#c-interfaz">p. 13</a><span>Lista de métodos que una pieza promete tener.</span></div>
+      <div class="gl c-con"><b>JSON</b><a href="#c-json">p. 06</a><span>Formato de texto con pares de clave y valor.</span></div>
+      <div class="gl c-sis"><b>Latido (heartbeat)</b><a href="#turno">p. 04</a><span>Aviso periódico del ESP32: «sigo vivo, en este estado».</span></div>
+      <div class="gl c-con"><b>Proceso</b><a href="#c-proceso">p. 05</a><span>Un programa en ejecución, con su PID.</span></div>
+      <div class="gl c-her"><b>Pull request</b><a href="#c-pr">p. 15</a><span>Solicitud para fusionar una rama, con revisión.</span></div>
+      <div class="gl c-con"><b>Puerto</b><a href="#c-puerto">p. 05</a><span>Número que dice a qué proceso va una conexión.</span></div>
+      <div class="gl c-her"><b>Rama</b><a href="#c-rama">p. 15</a><span>Línea de trabajo aparte de <code>main</code>.</span></div>
+      <div class="gl c-her"><b>systemd <span class="tip">TIP</span></b><a href="#c-systemd">p. 12</a><span>Programa que arranca y vigila servicios.</span></div>
+      <div class="gl c-con"><b>Token</b><a href="#c-token">p. 06</a><span>Clave secreta que prueba un permiso.</span></div>
+      <div class="gl c-mio"><b>TUI</b><a href="#c-tui">p. 11</a><span>Aplicación con paneles y teclas dibujada en la terminal.</span></div>
+      <div class="gl c-sis"><b>Turno</b><a href="#turno">p. 04</a><span>Una orden y su respuesta, con un <code>turn_id</code>.</span></div>
+      <div class="gl c-con"><b>WebSocket</b><a href="#c-ws">p. 06</a><span>Conexión que queda abierta; ambos lados envían cuando quieren.</span></div>
+      <div class="gl c-con"><b>Widget <span class="tip">TIP</span></b><a href="#c-widget">p. 11</a><span>Cada pieza de la pantalla de la TUI.</span></div>
+    </div>
+    <div>
+      <span class="lbl">Resumen en seis frases</span>
+      <ol class="recap" style="margin-top:1.6mm">
+        <li><span>El ESP32 escucha, el backend arma el turno y la TUI lo muestra.</span></li>
+        <li><span>Tú llevas <code>host/</code> y <code>gentle_dot.py</code>; lo demás, se habla antes.</span></li>
+        <li><span>P1: la TUI escucha los eventos de C2 y lo pruebas con el simulador.</span></li>
+        <li><span>P3: el daemon como servicio es un boceto; compruébalo primero.</span></li>
+        <li><span>P4: el adaptador cumple <code>Agent</code> y traduce al protocolo del daemon.</span></li>
+        <li><span>Un cambio de contrato va primero al documento, en su propio pull request.</span></li>
+      </ol>
+    </div>
+  </div>
+  <div class="foot"><span>18 · Glosario · TIP = término que no está en los documentos del repo</span><nav><a href="#mapa">Índice</a><a href="#portada">Portada</a></nav></div>
+</section>
+</body>
+</html>

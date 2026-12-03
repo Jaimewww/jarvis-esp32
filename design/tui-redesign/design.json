@@ -1,0 +1,28 @@
+{
+  "title": "Jarvis host TUI redesign",
+  "brief": "Redesign of the Jarvis host TUI (Textual, 140x40): agent state, typed conversation, PC actions, ESP32 device state and voice turns with stage latency, two connections, one-row input. State, conversation and actions must read at a glance (S2).",
+  "feature": "odd/tasks/s2-track.md",
+  "artboards": [
+    {
+      "file": "01-cockpit.html",
+      "title": "Cockpit",
+      "tradeoff": "Familiar and balanced; voice latency is summarized per turn, not shown per stage",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "02-timeline.html",
+      "title": "Timeline",
+      "tradeoff": "Tells one story in order; harder to scan only the voice turns",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "03-voice-first.html",
+      "title": "Voice first",
+      "tradeoff": "Best for tuning latency in the demo; the typed conversation gets less room",
+      "width": 1440,
+      "height": 900
+    }
+  ]
+}

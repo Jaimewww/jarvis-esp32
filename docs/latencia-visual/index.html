@@ -1,0 +1,688 @@
+<!doctype html>
+<html lang="es" data-mode="guide">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Latencia de Jarvis · guía visual de las propuestas</title>
+<link rel="stylesheet" href="themes/editorial-guide.css">
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#141414"/></marker>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#C8102E"/></marker>
+    <marker id="arg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2E6B4F"/></marker>
+    <pattern id="hatchG" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#D8E8DF"/><rect width="2" height="6" fill="#2E6B4F"/></pattern>
+    <pattern id="mix" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="#C8102E"/><rect width="4" height="10" fill="#9A8F80"/></pattern>
+  </defs>
+</svg>
+
+<!-- 1 · PORTADA -->
+<section class="page" id="p1">
+  <div class="kicker"><span><b>Jarvis ESP32</b> · Latencia · guía visual</span><span>01 / 11</span></div>
+  <h1 style="font-size:36pt">Por qué Jarvis tarda, <em>y cómo lo bajamos</em></h1>
+  <p class="lead">Una guía para entender desde cero las cinco propuestas de <code>docs/latencia-propuestas.md</code>. Estado: <b>propuesta para discutir</b>, no es una decisión.</p>
+
+  <div class="statement">
+    <p class="kicker" style="border-color:#5E574D;color:#cfc6b8;margin-bottom:3mm"><span>La idea en una página</span><span></span></p>
+    <p class="big">El turno es lento porque <b>el agente consulta al modelo remoto en cada paso</b>, y cada consulta tarda entre <b>2,6 y 5,6 s</b>. No es la red local ni el daemon.</p>
+  </div>
+
+  <div class="nums">
+    <div class="num"><div class="n">7</div><p>consultas al modelo hizo el pedido «abrí VS Code y escribí una frase larga».</p></div>
+    <div class="num"><div class="n">~48 s</div><p>tardó ese pedido de punta a punta (registro de <code>jarvis-input</code>, 21-11, 13:03-13:04).</p></div>
+    <div class="num navy"><div class="n">0,03 s</div><p>tarda ir de la TUI al daemon y volver, sin modelo. El daemon no pesa.</p></div>
+  </div>
+
+  <div class="rule-top">
+    <h3>La salida, en una línea</h3>
+    <p style="margin-top:1.5mm">Hacer lo que hacen los proyectos parecidos: <b>capas</b>. Primero un reconocedor sin IA para las órdenes conocidas, después un modelo, y la respuesta hablada en <b>tubería</b> (cada etapa empieza antes de que termine la anterior).</p>
+    <div class="hv" style="margin-top:3mm;grid-template-columns:44mm 1fr 34mm">
+      <span class="lbl">Orden del catálogo, hoy</span><div class="track"><div class="b now" style="width:81.67%"></div></div><span class="v">~4,9 s</span>
+      <span class="lbl">Con P1 + P2 <span class="est">previsto</span></span><div class="track"><div class="b plan range" style="width:16.67%"></div><div class="b plan" style="width:8.33%"></div></div><span class="v plan">~0,5-1 s</span>
+      <span class="lbl">Tarea de control de la PC, hoy</span><div class="track"><div class="b now" style="width:96%"></div></div><span class="v">~48 s</span>
+      <span class="lbl">Con P1 + P2 <span class="est">previsto</span></span><div class="track"><div class="b plan range" style="width:30%"></div><div class="b plan" style="width:20%"></div></div><span class="v plan">~10-15 s</span>
+    </div>
+    <p class="cap">Escalas distintas: órdenes de 0 a 6 s, tareas de 0 a 50 s. <b>Todos los tiempos previstos son estimaciones a medir.</b></p>
+  </div>
+
+  <div class="rule-top">
+    <h3>Cómo leer esta guía</h3>
+    <div class="legend" style="margin-top:2mm">
+      <span><i class="sw red"></i>consulta al modelo remoto</span>
+      <span><i class="sw navy"></i>nuestro sistema local</span>
+      <span><i class="sw ochre"></i>persona (confirmación)</span>
+      <span><i class="sw stone"></i>escritura / tecleo</span>
+      <span><i class="sw green"></i>previsto: estimación a medir</span>
+    </div>
+    <p class="cap">Con <span class="tag tip">TIP</span>: aclaraciones de esta guía, no definidas en el documento fuente.</p>
+  </div>
+
+  <div class="map">
+    <div><b>2</b>Un turno hoy</div><div><b>3</b>Lo medido</div><div><b>4</b>El pedido de 48 s</div><div><b>5</b>Dónde se va el tiempo</div>
+    <div><b>6</b>Proyectos parecidos</div><div><b>7</b>Arquitectura por capas</div><div><b>8-9</b>Propuestas P1-P5</div><div><b>10-11</b>Comparar y decidir</div>
+  </div>
+  <div class="foot"><span>Fuente única: docs/latencia-propuestas.md</span><span>Portada</span></div>
+</section>
+
+<!-- 2 · UN TURNO HOY -->
+<section class="page" id="p2">
+  <div class="kicker"><span><b>Hoy</b> · el recorrido de un pedido</span><span>02 / 11</span></div>
+  <h2>Todo pasa por el agente, <em>y el agente pregunta al modelo en cada paso</em></h2>
+  <p class="lead">Seguí las flechas: el único tramo caro es el rojo, y se repite una vez por cada herramienta.</p>
+
+  <figure>
+  <svg viewBox="0 0 680 400" role="img" aria-label="Diagrama del recorrido actual de un turno">
+    <!-- inputs -->
+    <rect x="10" y="30" width="140" height="50" fill="#1F3A5F"/>
+    <text x="80" y="52" fill="#fff" font-size="15" font-weight="600" text-anchor="middle">TUI</text>
+    <text x="80" y="70" fill="#DCE3EC" font-size="12" text-anchor="middle">pedido escrito</text>
+    <rect x="10" y="130" width="140" height="50" fill="#1F3A5F"/>
+    <text x="80" y="152" fill="#fff" font-size="15" font-weight="600" text-anchor="middle">F4</text>
+    <text x="80" y="170" fill="#DCE3EC" font-size="12" text-anchor="middle">pedido por voz</text>
+
+    <rect x="195" y="130" width="160" height="50" fill="#1F3A5F"/>
+    <text x="275" y="152" fill="#fff" font-size="14" font-weight="600" text-anchor="middle">whisper-server :8080</text>
+    <text x="275" y="170" fill="#DCE3EC" font-size="12" text-anchor="middle">voz → texto (STT)</text>
+    <rect x="235" y="188" width="80" height="22" rx="11" fill="#fff" stroke="#1F3A5F"/>
+    <text x="275" y="203" font-size="12" font-weight="600" text-anchor="middle" fill="#1F3A5F">0,2-0,3 s</text>
+
+    <rect x="400" y="60" width="270" height="56" fill="#1F3A5F"/>
+    <text x="535" y="84" fill="#fff" font-size="15" font-weight="600" text-anchor="middle">daemon Gentle Dot :4317</text>
+    <text x="535" y="103" fill="#DCE3EC" font-size="12" text-anchor="middle">recibe el pedido y corre el bucle del agente</text>
+    <rect x="600" y="30" width="70" height="22" rx="11" fill="#fff" stroke="#1F3A5F"/>
+    <text x="635" y="45" font-size="12" font-weight="600" text-anchor="middle" fill="#1F3A5F">0,03 s</text>
+
+    <!-- arrows in -->
+    <path d="M150 55 L398 80" stroke="#141414" stroke-width="1.6" fill="none" marker-end="url(#ar)"/>
+    <path d="M150 155 L193 155" stroke="#141414" stroke-width="1.6" fill="none" marker-end="url(#ar)"/>
+    <path d="M355 150 L398 105" stroke="#141414" stroke-width="1.6" fill="none" marker-end="url(#ar)"/>
+
+    <!-- model -->
+    <path d="M535 116 L535 178" stroke="#141414" stroke-width="1.6" fill="none" marker-end="url(#ar)"/>
+    <text x="545" y="152" font-size="12" fill="#5E574D">bucle del agente</text>
+    <rect x="400" y="180" width="270" height="76" fill="#C8102E"/>
+    <text x="535" y="203" fill="#fff" font-size="15" font-weight="600" text-anchor="middle">modelo remoto</text>
+    <text x="535" y="221" fill="#fff" font-size="12" text-anchor="middle">openai/gpt-6.1-sol · pensamiento bajo</text>
+    <text x="535" y="245" fill="#fff" font-size="16" font-weight="700" text-anchor="middle">2,6-5,6 s por consulta</text>
+
+    <!-- tools loop -->
+    <rect x="400" y="320" width="270" height="60" fill="#DCE3EC" stroke="#1F3A5F"/>
+    <text x="535" y="343" font-size="14" font-weight="600" text-anchor="middle" fill="#1F3A5F">herramientas pc_* → jarvis-input</text>
+    <text x="535" y="363" font-size="12" text-anchor="middle" fill="#1F3A5F">wtype · grim · niri</text>
+    <path d="M450 258 L450 318" stroke="#C8102E" stroke-width="2" fill="none" marker-end="url(#arr)"/>
+    <path d="M560 318 L560 258" stroke="#C8102E" stroke-width="2" fill="none" marker-end="url(#arr)"/>
+    <text x="442" y="285" font-size="11.5" text-anchor="end" fill="#C8102E" font-weight="600">pide una</text><text x="442" y="300" font-size="11.5" text-anchor="end" fill="#C8102E" font-weight="600">herramienta</text>
+    <text x="568" y="285" font-size="11.5" fill="#C8102E" font-weight="600">resultado →</text>
+    <text x="568" y="300" font-size="11.5" fill="#C8102E" font-weight="600">otra consulta</text>
+
+    <!-- missing pieces -->
+    <rect x="10" y="250" width="335" height="50" fill="none" stroke="#9A8F80" stroke-width="1.5" stroke-dasharray="6 4"/>
+    <text x="22" y="271" font-size="13" font-weight="600" fill="#5E574D">Camino rápido (D13): diseñado, no existe</text>
+    <text x="22" y="289" font-size="12" fill="#5E574D">hoy incluso «abrí una app» pasa por el agente</text>
+    <rect x="10" y="320" width="335" height="50" fill="none" stroke="#9A8F80" stroke-width="1.5" stroke-dasharray="6 4"/>
+    <text x="22" y="341" font-size="13" font-weight="600" fill="#5E574D">Síntesis de voz (TTS): no implementada</text>
+    <text x="22" y="359" font-size="12" fill="#5E574D">la TUI solo muestra «thinking» mientras espera</text>
+    <text x="10" y="236" font-size="11" fill="#5E574D" letter-spacing="1.5">LO QUE TODAVÍA NO HAY</text>
+  </svg>
+  <p class="cap">Recorrido de <code>docs/latencia-propuestas.md</code> § «Cómo es un turno hoy». Las cajas rayadas son piezas que faltan.</p>
+  </figure>
+
+  <div class="rule-top">
+    <h3>Palabras para seguir la guía</h3>
+    <div class="gloss" style="margin-top:2mm">
+      <div><b>STT</b> <span class="tag tip">TIP</span><br>Pasar la voz a texto. Lo hace whisper.cpp en la GPU.</div>
+      <div><b>TTS</b><br>Síntesis de voz: el texto de la respuesta, hablado. Piper es el primer candidato (D4).</div>
+      <div><b>Daemon</b> <span class="tag tip">TIP</span><br>Programa que queda corriendo en la PC. Gentle Dot recibe los pedidos y corre el agente.</div>
+      <div><b>Agente</b> <span class="tag tip">TIP</span><br>Bucle que le pregunta al modelo qué hacer, ejecuta una herramienta y vuelve a preguntar.</div>
+      <div><b>Consulta</b> <span class="tag tip">TIP</span><br>Un viaje de ida y vuelta al modelo remoto: 2,6-5,6 s cada uno.</div>
+      <div><b>Herramienta pc_*</b> <span class="tag tip">TIP</span><br>Acción sobre la PC (listar ventanas, abrir, tecla, escribir, captura) que ejecuta <code>jarvis-input</code>.</div>
+      <div><b>Camino rápido (D13)</b><br>Reconocer órdenes conocidas sin IA, antes del agente.</div>
+      <div><b>Tubería</b><br>Cada etapa empieza antes de que termine la anterior.</div>
+    </div>
+  </div>
+  <div class="foot"><span>Fuente: § Cómo es un turno hoy</span><span>Un turno hoy</span></div>
+</section>
+
+<!-- 3 · LO MEDIDO -->
+<section class="page" id="p3">
+  <div class="kicker"><span><b>Hoy</b> · lo que ya está medido</span><span>03 / 11</span></div>
+  <h2>Los tramos locales son <em>casi invisibles</em> al lado del modelo</h2>
+  <p class="lead">Misma escala para todas las barras: de 0 a 6 segundos.</p>
+
+  <figure class="rule-top">
+  <svg viewBox="0 0 680 330" role="img" aria-label="Barras de tiempos medidos">
+    <g font-size="12" fill="#5E574D">
+      <line x1="270" y1="18" x2="270" y2="290" stroke="#8C7B62"/>
+      <line x1="326.7" y1="18" x2="326.7" y2="290" stroke="#E2D9CA"/><line x1="383.3" y1="18" x2="383.3" y2="290" stroke="#E2D9CA"/>
+      <line x1="440" y1="18" x2="440" y2="290" stroke="#E2D9CA"/><line x1="496.7" y1="18" x2="496.7" y2="290" stroke="#E2D9CA"/>
+      <line x1="553.3" y1="18" x2="553.3" y2="290" stroke="#E2D9CA"/><line x1="610" y1="18" x2="610" y2="290" stroke="#E2D9CA"/>
+      <text x="270" y="308" text-anchor="middle">0 s</text><text x="326.7" y="308" text-anchor="middle">1</text><text x="383.3" y="308" text-anchor="middle">2</text>
+      <text x="440" y="308" text-anchor="middle">3</text><text x="496.7" y="308" text-anchor="middle">4</text><text x="553.3" y="308" text-anchor="middle">5</text><text x="610" y="308" text-anchor="middle">6 s</text>
+    </g>
+    <!-- rows: y center = 34 + i*38 -->
+    <g font-size="13">
+      <text x="0" y="30" font-weight="600">TUI → daemon → TUI (eco)</text><text x="0" y="45" font-size="11" fill="#5E574D">sin modelo · s2-round2 L8</text>
+      <rect x="270" y="24" width="2" height="18" fill="#1F3A5F"/><text x="280" y="38" font-weight="600" fill="#1F3A5F">0,03 s</text>
+
+      <text x="0" y="68" font-weight="600">STT whisper.cpp en la GPU</text><text x="0" y="83" font-size="11" fill="#5E574D">3-6 s de audio · s2-round2 L9, L12</text>
+      <rect x="270" y="62" width="18.7" height="18" fill="#1F3A5F" opacity=".45"/><rect x="270" y="62" width="10.2" height="18" fill="#1F3A5F"/><text x="296" y="76" font-weight="600" fill="#1F3A5F">0,18-0,33 s</text>
+
+      <text x="0" y="106" font-weight="600">Respuesta trivial · sol, pensamiento medio</text><text x="0" y="121" font-size="11" fill="#5E574D">sin herramientas · s2-round2 L8</text>
+      <rect x="270" y="100" width="287.3" height="18" fill="#C8102E"/><text x="565" y="114" font-weight="600" fill="#C8102E">5,07 s</text>
+
+      <text x="0" y="144" font-weight="600">Igual · sol, pensamiento bajo (el actual)</text><text x="0" y="159" font-size="11" fill="#5E574D">s2-round2 L8</text>
+      <rect x="270" y="138" width="225" height="18" fill="#C8102E" opacity=".45"/><rect x="270" y="138" width="190.4" height="18" fill="#C8102E"/><text x="503" y="152" font-weight="600" fill="#C8102E">3,36-3,97 s</text>
+
+      <text x="0" y="182" font-weight="600">Igual · terra, pensamiento bajo</text><text x="0" y="197" font-size="11" fill="#5E574D">s2-round2 L8</text>
+      <rect x="270" y="176" width="163.2" height="18" fill="#C8102E"/><text x="441" y="190" font-weight="600" fill="#C8102E">2,88 s</text>
+
+      <text x="0" y="220" font-weight="600">Igual · luna, sin pensamiento</text><text x="0" y="235" font-size="11" fill="#5E574D">s2-round2 L8</text>
+      <rect x="270" y="214" width="145.6" height="18" fill="#C8102E"/><text x="423" y="228" font-weight="600" fill="#C8102E">2,57 s</text>
+
+      <text x="0" y="258" font-weight="600">«abre spotify» (una herramienta)</text><text x="0" y="273" font-size="11" fill="#5E574D">s2-round2 L10</text>
+      <rect x="270" y="252" width="260.7" height="18" fill="#C8102E"/><text x="538" y="266" font-weight="600" fill="#C8102E">4,6 s</text>
+    </g>
+  </svg>
+  <p class="cap">Barra clara = extremo superior del rango medido. Rojo: hay consulta al modelo remoto. Azul: solo sistema local.</p>
+  </figure>
+
+  <div class="card" style="border-left:6px solid #C8102E">
+    <h3>Y el pedido largo no entra en la escala</h3>
+    <div class="hv" style="grid-template-columns:52mm 1fr 18mm;margin-top:1mm">
+      <span class="lbl">«abrí VS Code y escribí una frase larga»</span>
+      <div class="track" style="height:7mm"><div class="b now" style="width:100%"></div></div><span class="v" style="font-size:14pt;font-family:C059,serif">~48 s</span>
+    </div>
+    <p class="body" style="margin-top:1mm">Registro de <code>jarvis-input</code>, 21-11, 13:03-13:04. La página siguiente lo desarma paso por paso.</p>
+  </div>
+
+  <div class="grid2">
+    <div class="card"><h3>Qué muestra</h3><p class="body">Una sola consulta (2,57 a 5,07 s) pesa muchísimo más que el viaje al daemon (0,03 s). El STT (0,18-0,33 s) tampoco es el problema.</p></div>
+    <div class="card"><h3>Qué no muestra todavía</h3><p class="body">Hoy la TUI cronometra solo hasta el primer <code>message_done</code> (s2-round2 L10): falta medir el turno entero. Ver «Cómo medimos», página 11.</p></div>
+  </div>
+  <div class="foot"><span>Fuente: § Medido</span><span>Lo medido</span></div>
+</section>
+
+<!-- 4 · EL PEDIDO DE 48 s -->
+<section class="page" id="p4">
+  <div class="kicker"><span><b>Hoy</b> · anatomía de un pedido</span><span>04 / 11</span></div>
+  <h2>48 segundos para abrir VS Code y escribir: <em>la mayoría es esperar al modelo</em></h2>
+  <p class="lead">Cada bloque es el hueco entre dos acciones que registró <code>jarvis-input</code>.</p>
+
+  <figure class="rule-top">
+  <svg viewBox="0 0 680 230" role="img" aria-label="Línea de tiempo del pedido de las 13:04">
+    <!-- leaders -->
+    <g stroke="#8C7B62" stroke-width="1">
+      <line x1="20" y1="58" x2="20" y2="160"/><line x1="80.5" y1="80" x2="80.5" y2="160"/>
+      <line x1="155.8" y1="58" x2="155.8" y2="160"/><line x1="212.3" y1="80" x2="212.3" y2="160"/>
+      <line x1="283.5" y1="58" x2="283.5" y2="160"/><line x1="365.5" y1="80" x2="365.5" y2="160"/>
+      <line x1="473.1" y1="58" x2="473.1" y2="160"/><line x1="521.5" y1="80" x2="521.5" y2="160"/>
+      <line x1="658.6" y1="58" x2="658.6" y2="160"/>
+    </g>
+    <g font-size="12" font-weight="600">
+      <text x="20" y="50">listar ventanas</text>
+      <text x="80.5" y="72" text-anchor="middle">abrir VS Code</text>
+      <text x="155.8" y="50" text-anchor="middle">listar ventanas</text>
+      <text x="212.3" y="72" text-anchor="middle">captura</text>
+      <text x="283.5" y="50" text-anchor="middle">tecla i</text>
+      <text x="365.5" y="72" text-anchor="middle" fill="#7A5410">confirmación</text>
+      <text x="473.1" y="50" text-anchor="middle">escribir 305 caracteres</text>
+      <text x="521.5" y="72" text-anchor="middle" fill="#7A5410">confirmación</text>
+      <text x="658.6" y="50" text-anchor="end">captura final</text>
+    </g>
+    <!-- bar -->
+    <g>
+      <rect x="20" y="95" width="60.5" height="44" fill="#C8102E"/>
+      <rect x="80.5" y="95" width="75.3" height="44" fill="#C8102E"/>
+      <rect x="155.8" y="95" width="56.5" height="44" fill="#C8102E"/>
+      <rect x="212.3" y="95" width="71.2" height="44" fill="#C8102E"/>
+      <rect x="283.5" y="95" width="82" height="44" fill="#B7842B"/>
+      <rect x="365.5" y="95" width="107.6" height="44" fill="url(#mix)"/>
+      <rect x="473.1" y="95" width="48.4" height="44" fill="#B7842B"/>
+      <rect x="521.5" y="95" width="67.2" height="44" fill="#9A8F80"/>
+      <rect x="588.7" y="95" width="69.9" height="44" fill="#C8102E"/>
+    </g>
+    <g stroke="#F7F3EC" stroke-width="2">
+      <line x1="80.5" y1="95" x2="80.5" y2="139"/><line x1="155.8" y1="95" x2="155.8" y2="139"/><line x1="212.3" y1="95" x2="212.3" y2="139"/>
+      <line x1="283.5" y1="95" x2="283.5" y2="139"/><line x1="365.5" y1="95" x2="365.5" y2="139"/><line x1="473.1" y1="95" x2="473.1" y2="139"/>
+      <line x1="521.5" y1="95" x2="521.5" y2="139"/><line x1="588.7" y1="95" x2="588.7" y2="139"/>
+    </g>
+    <g font-size="13" font-weight="700" fill="#fff" text-anchor="middle">
+      <text x="50.3" y="122">4,5 s</text><text x="118.2" y="122">5,6 s</text><text x="184" y="122">4,2 s</text><text x="247.9" y="122">5,3 s</text>
+      <text x="324.5" y="122">6,1 s</text>
+      <rect x="389" y="108" width="60" height="20" fill="#141414" opacity=".75"/><text x="419.3" y="122">8,0 s</text>
+      <text x="497.3" y="122">3,6 s</text><text x="555.1" y="122">~5 s</text>
+      <text x="623.6" y="122">10,2 s</text>
+    </g>
+    <path d="M521.5 145 L521.5 150 L658.6 150 L658.6 145" stroke="#141414" fill="none"/>
+    <!-- times -->
+    <g font-size="10.5" fill="#5E574D" font-family="PlexMono, monospace">
+      <text x="20" y="176">13:03:45,8</text>
+      <text x="80.5" y="194" text-anchor="middle">13:03:50,3</text>
+      <text x="155.8" y="176" text-anchor="middle">13:03:55,9</text>
+      <text x="212.3" y="194" text-anchor="middle">13:04:00,1</text>
+      <text x="283.5" y="176" text-anchor="middle">13:04:05,4</text>
+      <text x="365.5" y="194" text-anchor="middle">13:04:11,5</text>
+      <text x="473.1" y="176" text-anchor="middle">13:04:19,5</text>
+      <text x="521.5" y="194" text-anchor="middle">13:04:23,2</text>
+      <text x="658.6" y="176" text-anchor="end">13:04:33,4</text>
+    </g>
+    <text x="590" y="214" font-size="11" fill="#5E574D" text-anchor="middle">10,2 s = escritura ~5 s + consulta</text>
+    <text x="419.3" y="214" font-size="11" fill="#5E574D" text-anchor="middle">8,0 s = tecla + consulta</text>
+  </svg>
+  <div class="legend" style="margin-top:1mm">
+    <span><i class="sw red"></i>consulta al modelo</span><span><i class="sw ochre"></i>confirmación del usuario</span>
+    <span><i class="sw stone"></i>escritura</span><span><i class="sw" style="background:repeating-linear-gradient(45deg,#C8102E 0 4px,#9A8F80 4px 7px)"></i>mezcla (tecla + consulta)</span>
+  </div>
+  <p class="cap">Ancho proporcional al tiempo. Horas y huecos del desglose del documento; la división dentro de los bloques de 8,0 s y 10,2 s es la que da el documento («tecla + consulta», «escritura ~5 s + consulta»), sin más precisión.</p>
+  </figure>
+
+  <div class="rule-top">
+    <h3>La cuenta del documento</h3>
+    <svg viewBox="0 0 680 92" role="img" aria-label="Reparto del tiempo del pedido" style="margin-top:2mm">
+      <rect x="0" y="10" width="463" height="40" fill="#C8102E"/>
+      <rect x="463" y="10" width="145" height="40" fill="#B7842B"/>
+      <rect x="608" y="10" width="72" height="40" fill="#9A8F80"/>
+      <g fill="#fff" font-weight="700" font-size="15">
+        <text x="14" y="36">~7 consultas al modelo de 4-5,5 s · ~32 s</text>
+        <text x="535" y="36" text-anchor="middle">~10 s</text>
+        <text x="644" y="36" text-anchor="middle">~5 s</text>
+      </g>
+      <g font-size="12" fill="#5E574D">
+        <text x="0" y="70">modelo remoto</text>
+        <text x="535" y="70" text-anchor="middle">confirmaciones</text>
+        <text x="680" y="70" text-anchor="end">escritura</text>
+        <text x="0" y="88">Ancho proporcional a ~32 : ~10 : ~5. La red local y el daemon no pesan.</text>
+      </g>
+    </svg>
+  </div>
+
+  <table class="t">
+    <tr><th>Paso</th><th>Hora</th><th>Hueco</th><th>Paso</th><th>Hora</th><th>Hueco</th></tr>
+    <tr><td>listar ventanas</td><td class="code">13:03:45,8</td><td>—</td><td>tecla <code>i</code></td><td class="code">13:04:05,4</td><td class="n">5,3 s</td></tr>
+    <tr><td>abrir VS Code</td><td class="code">13:03:50,3</td><td class="n">4,5 s</td><td>confirmación del usuario</td><td class="code">13:04:11,5</td><td class="n">6,1 s (humano)</td></tr>
+    <tr><td>listar ventanas</td><td class="code">13:03:55,9</td><td class="n">5,6 s</td><td>escribir 305 caracteres</td><td class="code">13:04:19,5</td><td class="n">8,0 s (tecla + consulta)</td></tr>
+    <tr><td>captura</td><td class="code">13:04:00,1</td><td class="n">4,2 s</td><td>confirmación del usuario</td><td class="code">13:04:23,2</td><td class="n">3,6 s (humano)</td></tr>
+    <tr><td></td><td></td><td></td><td>captura final</td><td class="code">13:04:33,4</td><td class="n">10,2 s (escritura ~5 s + consulta)</td></tr>
+  </table>
+
+  <div class="grid3">
+    <div class="card"><h3 style="color:#C8102E">Modelo</h3><p class="body">Listar, abrir, volver a listar, capturar: cada paso es una consulta nueva de 4 a 5,5 s.</p></div>
+    <div class="card"><h3 style="color:#7A5410">Persona</h3><p class="body">Dos confirmaciones: 6,1 s y 3,6 s esperando que el usuario acepte.</p></div>
+    <div class="card"><h3 style="color:#5E574D">Escritura</h3><p class="body">Teclear 305 caracteres llevó unos 5 s. Es trabajo real, no espera.</p></div>
+  </div>
+  <div class="foot"><span>Fuente: § Medido, desglose del último pedido</span><span>El pedido de 48 s</span></div>
+</section>
+
+<!-- 5 · DÓNDE SE VA EL TIEMPO -->
+<section class="page" id="p5">
+  <div class="kicker"><span><b>Diagnóstico</b> · por orden de peso</span><span>05 / 11</span></div>
+  <h2>Dónde se va el tiempo, <em>de más a menos</em></h2>
+  <p class="lead">Cuatro causas, ordenadas como en el documento. A la derecha, la evidencia que da.</p>
+
+  <div class="rank">
+    <div class="k">1</div>
+    <div><h3>Una consulta al modelo por cada paso</h3>
+      <p style="margin-top:1mm">El flujo que pide <code>host/gentle-dot/AGENTS.md</code> (listar, abrir, volver a listar, verificar con captura) multiplica las consultas.</p>
+      <svg viewBox="0 0 420 46" style="margin-top:2mm;width:92%" aria-hidden="true">
+        <g font-size="12" text-anchor="middle">
+          <rect x="0" y="6" width="90" height="30" fill="#DCE3EC" stroke="#1F3A5F"/><text x="45" y="26">listar</text>
+          <rect x="110" y="6" width="90" height="30" fill="#DCE3EC" stroke="#1F3A5F"/><text x="155" y="26">abrir</text>
+          <rect x="220" y="6" width="90" height="30" fill="#DCE3EC" stroke="#1F3A5F"/><text x="265" y="26">listar otra vez</text>
+          <rect x="330" y="6" width="90" height="30" fill="#DCE3EC" stroke="#1F3A5F"/><text x="375" y="26">captura</text>
+        </g>
+        <g fill="#C8102E"><circle cx="100" cy="21" r="7"/><circle cx="210" cy="21" r="7"/><circle cx="320" cy="21" r="7"/></g>
+      </svg>
+      <p class="cap">Cada punto rojo entre dos acciones = una consulta al modelo.</p>
+    </div>
+    <div class="ev"><b>~7 consultas ≈ ~32 s</b>del pedido de ~48 s</div>
+  </div>
+
+  <div class="rank">
+    <div class="k">2</div>
+    <div><h3>Todo pasa por el agente</h3><p style="margin-top:1mm">Incluso una orden fija como abrir una aplicación: no hay camino rápido, así que paga al menos una consulta.</p></div>
+    <div class="ev"><b>4,6 s</b>«abre spotify», una sola herramienta</div>
+  </div>
+
+  <div class="rank r3">
+    <div class="k">3</div>
+    <div><h3>Confirmaciones disparadas por palabras</h3><p style="margin-top:1mm">«borrar» en la intención pidió confirmación aunque la intención decía «sin borrar».</p></div>
+    <div class="ev"><b>~10 s</b>de confirmaciones en el pedido largo</div>
+  </div>
+
+  <div class="rank r4">
+    <div class="k">4</div>
+    <div><h3>Capturas enviadas al modelo</h3><p style="margin-top:1mm">Más tokens de entrada en cada consulta.</p></div>
+    <div class="ev"><b>no medido</b>queda para la medición por etapa</div>
+  </div>
+
+  <div class="card dark">
+    <h3 style="color:#fff">Lo que no pesa</h3>
+    <div class="grid3" style="margin-top:1.5mm">
+      <div><span style="font:700 20pt/1 C059,serif">0,03 s</span><p style="font-size:10.5pt;margin-top:1mm">daemon, ida y vuelta sin modelo</p></div>
+      <div><span style="font:700 20pt/1 C059,serif">0,2-0,3 s</span><p style="font-size:10.5pt;margin-top:1mm">STT con whisper en la GPU</p></div>
+      <div><span style="font:700 20pt/1 C059,serif">red local</span><p style="font-size:10.5pt;margin-top:1mm">«La red local y el daemon no pesan.»</p></div>
+    </div>
+  </div>
+
+  <figure class="rule-top">
+    <h3>A escala: tres tramos de un turno</h3>
+    <svg viewBox="0 0 680 120" role="img" aria-label="Daemon, STT y una consulta a escala" style="margin-top:2mm">
+      <g font-size="12.5">
+        <text x="0" y="22" font-weight="600">daemon (ida y vuelta)</text>
+        <rect x="190" y="10" width="2" height="18" fill="#1F3A5F"/><text x="200" y="24" fill="#1F3A5F" font-weight="600">0,03 s</text>
+        <text x="0" y="54" font-weight="600">STT whisper</text>
+        <rect x="190" y="42" width="26.3" height="18" fill="#1F3A5F" opacity=".45"/><rect x="190" y="42" width="17.5" height="18" fill="#1F3A5F"/><text x="225" y="56" fill="#1F3A5F" font-weight="600">0,2-0,3 s</text>
+        <text x="0" y="86" font-weight="600">una consulta al modelo</text>
+        <rect x="190" y="74" width="490" height="18" fill="#C8102E" opacity=".45"/><rect x="190" y="74" width="227.5" height="18" fill="#C8102E"/>
+      </g>
+      <text x="600" y="88" font-size="12.5" fill="#141414" font-weight="700" text-anchor="middle">2,6-5,6 s</text>
+      <text x="0" y="114" font-size="11" fill="#5E574D">Escala común: 0 a 5,6 s ocupa todo el ancho. Barra clara = extremo superior del rango.</text>
+    </svg>
+  </figure>
+  <div class="foot"><span>Fuente: § Dónde se va el tiempo, por orden</span><span>Diagnóstico</span></div>
+</section>
+
+<!-- 6 · PROYECTOS PARECIDOS -->
+<section class="page" id="p6">
+  <div class="kicker"><span><b>Afuera</b> · qué hacen otros</span><span>06 / 11</span></div>
+  <h2>Seis proyectos parecidos, <em>una misma receta</em></h2>
+  <p class="lead">Nadie usa el modelo grande para todo.</p>
+
+  <div class="grid2" style="gap:3.5mm">
+    <div class="card"><h3>Home Assistant Assist <span class="tag navy">sin IA primero</span></h3>
+      <p class="body">Un agente local <b>sin IA</b> reconoce frases fijas («encendé la luz de la cocina»); solo lo que no reconoce va a un modelo. Opción «preferir comandos locales».</p>
+      <p class="take"><b>Qué tomamos:</b> es exactamente D13. Ojo: mal configurado, una pregunta pasó de ~2,5 s a ~52 s. El reconocedor tiene que <b>fallar rápido</b> y no reintentar.</p></div>
+    <div class="card"><h3>Benchmark de modelos locales <span class="tag out">RTX 3060</span></h3>
+      <p class="body">Ollama como agente con herramientas, 9 órdenes × 2 (exitcode0.net).</p>
+      <table class="t" style="margin-top:.5mm"><tr><th>Modelo</th><th>Aciertos</th><th>Mediana</th></tr>
+        <tr><td>qwen3.5:9b</td><td class="n">18/18</td><td class="n">2,0 s</td></tr>
+        <tr><td>gemma4:e2b</td><td class="n" style="color:#C8102E">6/18</td><td class="n">0,7 s</td></tr></table>
+      <p class="take"><b>Qué tomamos:</b> chico = rápido pero se equivoca en herramientas; uno de 9B no entra en los 6 GB de la 4050 junto con Whisper.</p></div>
+    <div class="card"><h3>XiaoZhi <span class="tag out">ESP32</span></h3>
+      <p class="body">El ESP32 solo hace activación, audio (Opus) y ejecutar herramientas; ASR, LLM y TTS corren en un servidor por WebSocket, en flujo continuo.</p>
+      <p class="take"><b>Qué tomamos:</b> igual que nuestro reparto D2/D5. El tiempo no se gana en el ESP32, se gana <b>en el servidor</b>.</p></div>
+    <div class="card"><h3>Willow <span class="tag out">ESP32-S3-BOX</span></h3>
+      <p class="body">Reconoce órdenes en el propio ESP32 (ESP-SR MultiNet, hasta 200-300) o usa un servidor CUDA propio: 3,8 s de habla en 588 ms en una GTX 1060.</p>
+      <p class="take"><b>Qué tomamos:</b> la idea de reconocer en el ESP32, pero MultiNet <b>no tiene español</b>: descartado salvo frases en inglés.</p></div>
+    <div class="card"><h3>Open Interpreter 01 Light <span class="tag red">agente lento</span></h3>
+      <p class="body">ESP32 de pulsar para hablar; la voz va por Wi-Fi a un servidor: STT → agente que controla la PC → TTS.</p>
+      <p class="take"><b>Qué tomamos:</b> un agente que controla la PC es lento por naturaleza; se lo trata como <b>tarea</b>, no como charla.</p></div>
+    <div class="card"><h3>Pipecat <span class="tag green">tubería</span></h3>
+      <p class="body">STT en flujo; el LLM arranca a los ~200 ms de silencio; el TTS habla frase por frase. Apuntan a ~800 ms voz a voz; logran ~500-700 ms con modelos locales.</p>
+      <p class="take"><b>Qué tomamos:</b> la respuesta por frases de D17. Una persona espera ~500 ms en una charla; varios segundos sin señal se sienten rotos.</p></div>
+  </div>
+
+  <div class="statement" style="padding:4mm 6mm">
+    <p style="font:400 13pt/1.3 C059,serif"><b style="color:#FF8A99">Patrón común:</b> las órdenes conocidas no tocan un modelo, la charla usa el modelo más rápido que alcance, y lo que exige razonar o mirar la pantalla se trata como tarea con avisos de progreso.</p>
+  </div>
+  <p class="cap" style="margin-top:-2mm">Fuentes citadas en el documento: home-assistant.io/voice_control y hilo de community.home-assistant.io; exitcode0.net (2026-11-03); github.com/78/xiaozhi-esp32 y xiaozhi.dev; heywillow.io, HeyWillow/willow #55; docs.espressif.com/projects/esp-sr; 01.openinterpreter.com; docs.pipecat.ai y pipecat-ai/nemotron-january-2026.</p>
+  <div class="foot"><span>Fuente: § Qué hacen proyectos parecidos</span><span>Proyectos parecidos</span></div>
+</section>
+
+<!-- 7 · ARQUITECTURA POR CAPAS -->
+<section class="page" id="p7">
+  <div class="kicker"><span><b>Propuesta</b> · la forma general</span><span>07 / 11</span></div>
+  <h2>Tres capas: <em>el modelo grande solo cuando hace falta</em></h2>
+  <p class="lead">Cada pedido baja hasta la primera capa que lo resuelve. Los números verdes son previstos, a medir.</p>
+
+  <figure>
+  <svg viewBox="0 0 680 560" role="img" aria-label="Arquitectura propuesta por capas">
+    <!-- entrada -->
+    <rect x="0" y="0" width="190" height="52" fill="#1F3A5F"/>
+    <text x="95" y="22" fill="#fff" font-size="14" font-weight="600" text-anchor="middle">Pedido</text>
+    <text x="95" y="40" fill="#DCE3EC" font-size="12" text-anchor="middle">voz (F4) o texto (TUI)</text>
+    <path d="M190 26 L228 26" stroke="#141414" stroke-width="1.6" marker-end="url(#ar)"/>
+    <rect x="230" y="0" width="170" height="52" fill="#1F3A5F"/>
+    <text x="315" y="22" fill="#fff" font-size="14" font-weight="600" text-anchor="middle">STT whisper</text>
+    <text x="315" y="40" fill="#DCE3EC" font-size="12" text-anchor="middle">0,3 s (medido)</text>
+    <path d="M400 26 L438 26" stroke="#2E6B4F" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arg)"/>
+    <rect x="440" y="0" width="240" height="52" fill="url(#hatchG)" stroke="#2E6B4F" stroke-dasharray="5 3"/>
+    <rect x="448" y="7" width="224" height="38" fill="#F7F3EC"/>
+    <text x="560" y="23" font-size="12.5" font-weight="600" text-anchor="middle" fill="#2E6B4F">P4 · sonido corto + luz al terminar</text>
+    <text x="560" y="39" font-size="12.5" font-weight="700" text-anchor="middle" fill="#2E6B4F">primera señal &lt; 0,5 s (previsto)</text>
+
+    <path d="M315 52 L315 88" stroke="#141414" stroke-width="1.6" marker-end="url(#ar)"/>
+
+    <!-- capa 1 -->
+    <text x="0" y="84" font-size="11" letter-spacing="1.5" fill="#1F3A5F" font-weight="600">CAPA 1 · SIN IA</text>
+    <rect x="0" y="90" width="430" height="100" fill="#1F3A5F"/>
+    <text x="16" y="115" fill="#fff" font-size="15" font-weight="700">P1 · Reconocedor de frases (camino rápido, D13)</text>
+    <text x="16" y="138" fill="#DCE3EC" font-size="12.5">«abrí &lt;app&gt;» · «subí/bajá el volumen» · «pausá/siguiente»</text>
+    <text x="16" y="156" fill="#DCE3EC" font-size="12.5">«escribí &lt;texto&gt; en &lt;app&gt;»</text>
+    <text x="16" y="178" fill="#fff" font-size="12">¿La reconoce? Ejecuta directo. ¿No? Pasa al agente sin demora.</text>
+    <path d="M430 140 L478 140" stroke="#2E6B4F" stroke-width="2" marker-end="url(#arg)"/>
+    <text x="454" y="132" font-size="11" fill="#2E6B4F" font-weight="600" text-anchor="middle">sí</text>
+    <rect x="480" y="100" width="200" height="80" fill="url(#hatchG)" stroke="#2E6B4F" stroke-dasharray="5 3"/>
+    <rect x="488" y="107" width="184" height="66" fill="#F7F3EC"/>
+    <text x="580" y="128" font-size="12.5" font-weight="600" text-anchor="middle">jarvis-input o catálogo</text>
+    <text x="580" y="146" font-size="12" text-anchor="middle" fill="#5E574D">sin consultar al modelo</text>
+    <text x="580" y="165" font-size="14" font-weight="700" text-anchor="middle" fill="#2E6B4F">~0,5-1 s (previsto)</text>
+
+    <path d="M215 190 L215 236" stroke="#141414" stroke-width="1.6" marker-end="url(#ar)"/>
+    <text x="225" y="212" font-size="12" fill="#5E574D">no la reconoce: falla rápido, sin reintentar</text>
+    <text x="225" y="228" font-size="12" fill="#5E574D">→ se elige modelo y pensamiento por tipo de pedido (P3)</text>
+
+    <!-- capa 2 y 3 -->
+    <text x="0" y="252" font-size="11" letter-spacing="1.5" fill="#C8102E" font-weight="600">CAPA 2 · CHARLA</text>
+    <rect x="0" y="258" width="320" height="120" fill="#F3D9DC" stroke="#C8102E"/>
+    <text x="14" y="282" font-size="14.5" font-weight="700" fill="#C8102E">P3 · el modelo más rápido que alcance</text>
+    <text x="14" y="304" font-size="12.5">ej.: luna sin pensamiento</text>
+    <text x="14" y="322" font-size="12.5"><tspan font-weight="700">2,57 s</tspan> medido, frente a 3,36-3,97 s</text>
+    <text x="14" y="340" font-size="12.5">del actual (sol, pensamiento bajo)</text>
+    <text x="14" y="364" font-size="14" font-weight="700" fill="#2E6B4F">pregunta corta ~2,6 s (previsto)</text>
+
+    <text x="360" y="252" font-size="11" letter-spacing="1.5" fill="#C8102E" font-weight="600">CAPA 3 · TAREA LARGA</text>
+    <rect x="360" y="258" width="320" height="120" fill="#C8102E"/>
+    <text x="374" y="282" font-size="14.5" font-weight="700" fill="#fff">Modelo remoto grande (sol)</text>
+    <text x="374" y="304" font-size="12.5" fill="#fff">P2 · herramientas compuestas, sin captura</text>
+    <text x="374" y="322" font-size="12.5" fill="#fff">por defecto, confirmar por la acción</text>
+    <text x="374" y="340" font-size="12.5" fill="#fff">P4 · «Dale, lo hago» y aviso al terminar</text>
+    <rect x="374" y="348" width="292" height="24" fill="#F7F3EC"/>
+    <text x="520" y="365" font-size="13.5" font-weight="700" text-anchor="middle" fill="#2E6B4F">tarea de PC ~10-15 s (previsto)</text>
+
+    <path d="M160 378 L160 418" stroke="#141414" stroke-width="1.6" marker-end="url(#ar)"/>
+    <path d="M520 378 L520 418" stroke="#141414" stroke-width="1.6" marker-end="url(#ar)"/>
+
+    <!-- tts -->
+    <rect x="0" y="420" width="680" height="62" fill="url(#hatchG)" stroke="#2E6B4F" stroke-dasharray="5 3"/>
+    <rect x="8" y="427" width="664" height="48" fill="#F7F3EC"/>
+    <text x="20" y="447" font-size="14" font-weight="700" fill="#2E6B4F">P4 · Respuesta hablada en tubería: TTS frase por frase</text>
+    <text x="20" y="466" font-size="12.5">La primera frase suena ~1 s después del primer texto del modelo (previsto), mientras el modelo sigue.</text>
+
+    <!-- p5 -->
+    <rect x="0" y="498" width="680" height="58" fill="none" stroke="#9A8F80" stroke-width="1.5" stroke-dasharray="7 4"/>
+    <text x="16" y="520" font-size="14" font-weight="700" fill="#5E574D">P5 · a medir, sin adoptar: IA local (modelos de 3-4B cuantizados)</text>
+    <text x="16" y="541" font-size="12.5" fill="#5E574D">Dos papeles posibles: respaldo de la capa 1 cuando la frase no es exacta, y charla corta.</text>
+  </svg>
+  </figure>
+  <div class="grid3">
+    <div class="card"><h3>Orden del catálogo</h3><p class="body">«abrí Spotify» → <b>capa 1</b>. Hoy ~4,9 s; previsto ~0,5-1 s.</p></div>
+    <div class="card"><h3>Pregunta corta</h3><p class="body">→ <b>capa 2</b>. Hoy ~3,7-4,3 s; previsto ~2,9 s, con primera señal &lt; 0,5 s.</p></div>
+    <div class="card"><h3>Tarea de control de la PC</h3><p class="body">→ <b>capa 3</b>. Hoy ~48 s; previsto ~10-15 s, con aviso inmediato.</p></div>
+  </div>
+  <div class="legend"><span><i class="sw navy"></i>local, sin IA</span><span><i class="sw red"></i>consulta al modelo remoto</span><span><i class="sw green"></i>previsto, a medir</span><span><i class="sw" style="border:1.5px dashed #9A8F80"></i>solo se mide (P5)</span></div>
+  <div class="foot"><span>Fuente: § Resumen, § Patrón común, § Propuestas</span><span>Arquitectura por capas</span></div>
+</section>
+
+<!-- 8 · P1 y P2 -->
+<section class="page" id="p8">
+  <div class="kicker"><span><b>Propuestas</b> · las dos de mayor impacto</span><span>08 / 11</span></div>
+  <h2>P1 y P2: <em>sacar al modelo del medio</em></h2>
+  <p class="lead">Ordenadas por impacto sobre costo. Barra roja: hoy (medido). Barra verde rayada: previsto, a medir.</p>
+
+  <div class="prop">
+    <div class="head"><span class="pid">P1</span><h3>Camino rápido real (D13)</h3><span class="risk low">riesgo bajo</span></div>
+    <p>Un reconocedor de frases <b>sin IA</b>, antes del agente. Si reconoce la frase, ejecuta directo por <code>jarvis-input</code> o el catálogo; si no, pasa al agente sin demora (falla rápido).</p>
+    <ul><li>Frases: «abrí &lt;app&gt;», «subí/bajá el volumen», «pausá/siguiente», «escribí &lt;texto&gt; en &lt;app&gt;».</li>
+      <li>Es la medida de mayor impacto y ya estaba decidida.</li></ul>
+    <p class="scale">«abrí Spotify» por voz · escala 0-6 s</p>
+    <div class="hv" style="grid-template-columns:20mm 1fr 42mm">
+      <span class="lbl">Hoy</span><div class="track"><div class="b now" style="width:81.67%"></div></div><span class="v">~4,9 s <span class="muted" style="font-weight:400">STT + agente</span></span>
+      <span class="lbl">Previsto</span><div class="track"><div class="b plan range" style="width:16.67%"></div><div class="b plan" style="width:8.33%"></div></div><span class="v plan">~0,5-1 s</span>
+    </div>
+    <p class="note">Previsto = STT 0,3 s + reconocer ~0 + ejecutar. Falta acordar dónde vive (backend, de Jaime, o la TUI) y la lista de frases.</p>
+  </div>
+
+  <div class="prop">
+    <div class="head"><span class="pid">P2</span><h3>Menos consultas por tarea</h3><span class="risk mid">riesgo medio</span></div>
+    <ul>
+      <li><b>Herramientas compuestas:</b> <code>pc_write_in(app, texto)</code> abre o enfoca la app, espera y escribe en una sola llamada; <code>pc_run(app, teclas)</code> igual para atajos.</li>
+      <li><b>Sin verificación por defecto:</b> no sacar captura después de cada acción; solo si el usuario la pide o algo falló.</li>
+      <li><b>Confirmar por la acción, no por palabras</b> de la intención (evita el caso «sin borrar»; es una barrera de seguridad, revisar con cuidado).</li>
+      <li>Ajustar <code>AGENTS.md</code> para no listar ventanas dos veces.</li>
+    </ul>
+    <p class="scale">«abrí VS Code y escribí una frase» · escala 0-50 s</p>
+    <div class="hv" style="grid-template-columns:20mm 1fr 42mm">
+      <span class="lbl">Hoy</span><div class="track"><div class="b now" style="width:96%"></div></div><span class="v">~48 s · 7 consultas</span>
+      <span class="lbl">Previsto</span><div class="track"><div class="b plan range" style="width:30%"></div><div class="b plan" style="width:20%"></div></div><span class="v plan">~10-15 s · 2 consultas</span>
+    </div>
+    <svg viewBox="0 0 640 44" aria-label="Consultas al modelo: 7 hoy, 2 previstas" style="margin-top:1mm">
+      <text x="0" y="17" font-size="12" fill="#5E574D">consultas hoy</text>
+      <g fill="#C8102E"><circle cx="130" cy="13" r="8"/><circle cx="152" cy="13" r="8"/><circle cx="174" cy="13" r="8"/><circle cx="196" cy="13" r="8"/><circle cx="218" cy="13" r="8"/><circle cx="240" cy="13" r="8"/><circle cx="262" cy="13" r="8"/></g>
+      <text x="0" y="39" font-size="12" fill="#2E6B4F">previstas</text>
+      <g fill="url(#hatchG)" stroke="#2E6B4F"><circle cx="130" cy="35" r="7.5"/><circle cx="152" cy="35" r="7.5"/></g>
+      <text x="172" y="39" font-size="12" fill="#2E6B4F">decidir + resumen</text>
+    </svg>
+    <p class="note">Cambia el contrato de herramientas del agente (extensión y <code>jarvis-input</code>) y la política de confirmación: necesita pruebas de escritorio y revisión.</p>
+  </div>
+  <div class="foot"><span>Fuente: § Propuestas P1 y P2</span><span>P1 · P2</span></div>
+</section>
+
+<!-- 9 · P3 P4 P5 -->
+<section class="page" id="p9">
+  <div class="kicker"><span><b>Propuestas</b> · ajuste fino y medición</span><span>09 / 11</span></div>
+  <h2>P3, P4 y P5: <em>elegir modelo, hablar antes, medir lo local</em></h2>
+
+  <div class="prop">
+    <div class="head"><span class="pid">P3</span><h3>Modelo y pensamiento por tipo de pedido</h3><span class="risk low">riesgo bajo</span></div>
+    <p>El daemon permite elegir modelo y nivel de pensamiento. El más rápido que alcance para la charla (luna sin pensamiento: 2,57 s frente a 3,36-3,97 s del actual) y sol para la tarea larga.</p>
+    <p class="scale">pregunta corta · escala 0-6 s</p>
+    <div class="hv">
+      <span class="lbl">Hoy</span><div class="track"><div class="b now range" style="width:66.67%"></div><div class="b now" style="width:56.67%"></div></div><span class="v">~3,4-4 s</span>
+      <span class="lbl">Previsto</span><div class="track"><div class="b plan" style="width:43.33%"></div></div><span class="v plan">~2,6 s</span>
+    </div>
+    <p class="note">Ojo: el daemon tiene un solo agente y una sola conversación (D14); cambiar de modelo entre turnos afecta a todos los clientes. Medir si cambiarlo en cada turno cuesta tiempo.</p>
+  </div>
+
+  <div class="prop">
+    <div class="head"><span class="pid">P4</span><h3>Respuesta percibida y por frases (D17, puntos 3 y 4)</h3><span class="risk low">riesgo bajo</span></div>
+    <ul><li>Sonido corto y luz al terminar de hablar: el usuario sabe que se lo escuchó.</li>
+      <li>TTS frase por frase: la primera frase suena mientras el modelo sigue.</li>
+      <li>Tareas largas: «Dale, lo hago» inmediato y aviso al terminar (D14).</li></ul>
+    <p class="scale">tiempo hasta la primera señal · escala 0-6 s</p>
+    <div class="hv">
+      <span class="lbl">Hoy</span><div class="track" style="background:repeating-linear-gradient(90deg,#ECE5D8 0 6px,#F7F3EC 6px 9px)"></div><span class="v">sin TTS; «thinking»</span>
+      <span class="lbl">Previsto</span><div class="track"><div class="b plan" style="width:8.33%"></div></div><span class="v plan">&lt; 0,5 s (sonido)</span>
+    </div>
+    <p class="note">Primera frase hablada ~1 s después del primer texto del modelo (previsto). Depende de elegir el TTS (D4: Piper es el primer candidato).</p>
+  </div>
+
+  <div class="prop">
+    <div class="head"><span class="pid" style="background:#9A8F80">P5</span><h3>Medir IA local, sin adoptarla todavía</h3><span class="risk mid">riesgo medio</span></div>
+    <p>Instalar un motor local (llama.cpp u Ollama) y medir 2-3 modelos de 3-4B cuantizados que entren en ~4-5 GB junto con Whisper, en dos papeles: <b>reconocer intención con parámetros</b> (respaldo de P1) y <b>charla corta</b>.</p>
+    <div class="grid2" style="gap:3mm;align-items:start">
+      <div>
+        <p class="scale" style="text-align:left">respuesta corta · escala 0-6 s</p>
+        <div class="hv" style="grid-template-columns:19mm 1fr 22mm">
+          <span class="lbl">Remoto</span><div class="track"><div class="b now range" style="width:66.67%"></div><div class="b now" style="width:43.33%"></div></div><span class="v">2,6-4 s</span>
+          <span class="lbl">Local</span><div class="track"><div class="b plan range" style="width:25%"></div><div class="b plan" style="width:8.33%"></div></div><span class="v plan">~0,5-1,5 s?</span>
+        </div>
+        <p class="note" style="margin-top:1mm">«probable», a medir. Referencia: 0,7 s un modelo chico en una 3060.</p>
+      </div>
+      <div>
+        <p class="scale" style="text-align:left">acierto en herramientas</p>
+        <table class="t"><tr><td>Remoto hoy</td><td class="n">alto</td></tr><tr><td>Local, a medir</td><td class="n" style="color:#C8102E">dudoso: el modelo chico del benchmark acertó 6/18</td></tr></table>
+      </div>
+    </div>
+    <div class="chain"><span>RTX 4050 Laptop · 6 GB</span><span>0,9 GB en uso en reposo</span><span>14 GB de RAM</span><span>12 núcleos</span><span>sin motor local</span></div>
+    <p class="note">Compite por VRAM con Whisper; un modelo chico no sirve para mirar la pantalla y controlar la PC. Por eso se mide antes de decidir.</p>
+  </div>
+  <div class="foot"><span>Fuente: § Propuestas P3, P4 y P5</span><span>P3 · P4 · P5</span></div>
+</section>
+
+<!-- 10 · COMPARACIÓN -->
+<section class="page" id="p10">
+  <div class="kicker"><span><b>Comparación</b> · hoy contra lo previsto</span><span>10 / 11</span></div>
+  <h2>Qué ganamos con cada paquete, <em>frente a la meta de D17</em></h2>
+  <p class="lead">Rojo: hoy (STT 0,3 s + lo medido). Verde rayado: estimación a medir. Línea punteada: meta de D17.</p>
+
+  <div class="cmp">
+    <h3>Orden del catálogo («abrí Spotify») <span class="scale" style="float:right">escala 0-6 s</span></h3>
+    <div class="hv">
+      <span class="lbl">Hoy</span><div class="track"><div class="b now" style="width:81.67%"></div><i class="meta" style="left:25%"></i></div><span class="v">~4,9 s</span>
+      <span class="lbl">Con P1+P2</span><div class="track"><div class="b plan range" style="width:16.67%"></div><div class="b plan" style="width:8.33%"></div><i class="meta" style="left:25%"></i></div><span class="v plan">~0,5-1 s</span>
+      <span class="lbl">Con P1-P4</span><div class="track"><div class="b plan range" style="width:16.67%"></div><div class="b plan" style="width:8.33%"></div><i class="meta" style="left:25%"></i></div><span class="v plan">~0,5-1 s</span>
+      <span class="lbl">Meta D17</span><div class="track" style="background:none"><i class="meta" style="left:25%"></i></div><span class="v">1,5 s</span>
+    </div>
+  </div>
+
+  <div class="cmp">
+    <h3>Pregunta corta <span class="scale" style="float:right">escala 0-6 s</span></h3>
+    <div class="hv">
+      <span class="lbl">Hoy</span><div class="track"><div class="b now range" style="width:71.67%"></div><div class="b now" style="width:61.67%"></div><i class="meta" style="left:66.67%"></i></div><span class="v">~3,7-4,3 s</span>
+      <span class="lbl">Con P1+P2</span><div class="track"><div class="b now range" style="width:71.67%;opacity:.25"></div><i class="meta" style="left:66.67%"></i></div><span class="v">igual</span>
+      <span class="lbl">Con P1-P4</span><div class="track"><div class="b plan" style="width:48.33%"></div><div class="b" style="width:8.33%;background:#2E6B4F"></div><i class="meta" style="left:66.67%"></i></div><span class="v plan">~2,9 s; primera señal &lt; 0,5 s</span>
+      <span class="lbl">Meta D17</span><div class="track" style="background:none"><i class="meta" style="left:66.67%"></i></div><span class="v">4 s</span>
+    </div>
+    <p class="cap">En «Con P1-P4», el tramo verde oscuro del inicio marca la primera señal (&lt; 0,5 s).</p>
+  </div>
+
+  <div class="cmp">
+    <h3>Tarea de control de la PC <span class="scale" style="float:right">escala 0-50 s</span></h3>
+    <div class="hv">
+      <span class="lbl">Hoy</span><div class="track"><div class="b now" style="width:96%"></div></div><span class="v">~48 s</span>
+      <span class="lbl">Con P1+P2</span><div class="track"><div class="b plan range" style="width:30%"></div><div class="b plan" style="width:20%"></div></div><span class="v plan">~10-15 s</span>
+      <span class="lbl">Con P1-P4</span><div class="track"><div class="b plan range" style="width:30%"></div><div class="b plan" style="width:20%"></div></div><span class="v plan">~10-15 s, con aviso inmediato</span>
+      <span class="lbl">Meta D17</span><div class="track" style="background:none"></div><span class="v">sin meta (se mide la confirmación)</span>
+    </div>
+  </div>
+
+  <div class="rule-top">
+    <h3>Descartado por ahora</h3>
+    <div class="grid3" style="margin-top:2mm">
+      <div class="card x"><h3>Órdenes en el ESP32</h3><p class="body">MultiNet no tiene modelo en español.</p></div>
+      <div class="card x"><h3>Todo local</h3><p class="body">Los modelos que entran en 6 GB no alcanzan para el control de la PC.</p></div>
+      <div class="card x"><h3>Audio en flujo del ESP32</h3><p class="body">D17 lo deja fuera hasta que una medición lo justifique; el STT ya tarda solo 0,2-0,3 s.</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>Fuente: § Comparación, § Descartado por ahora</span><span>Comparación</span></div>
+</section>
+
+<!-- 11 · CÓMO MEDIMOS Y DECISIONES -->
+<section class="page" id="p11">
+  <div class="kicker"><span><b>Siguiente paso</b> · medir y decidir</span><span>11 / 11</span></div>
+  <h2>Cómo medimos <em>y qué tiene que decidir el equipo</em></h2>
+  <p class="lead">Sin medición no hay comparación: todos los «previsto» de esta guía se confirman así.</p>
+
+  <div class="grid3">
+    <div class="card"><h3><span class="tag navy">1</span> Una medición por etapa</h3><p class="body">En cada turno (D17 ya lo pide). Hoy la TUI cronometra solo hasta el primer <code>message_done</code>; hay que medir el turno entero.</p></div>
+    <div class="card"><h3><span class="tag navy">2</span> Un juego fijo de pedidos</h3><p class="body">10-15: órdenes del catálogo, preguntas cortas, 3 tareas de control de la PC. Con <code>python -m jarvis.bench</code>, antes y después de cada propuesta: mediana y peor caso.</p></div>
+    <div class="card"><h3><span class="tag navy">3</span> Para P5</h3><p class="body">El mismo juego con cada modelo local, contando aciertos por el resultado en la PC y no por lo que dice el modelo.</p></div>
+  </div>
+  <div>
+    <p class="cap" style="margin:0 0 1.5mm">Las etapas que se cronometran en cada turno:</p>
+    <div class="chain"><span>fin del habla</span><i>→</i><span>STT</span><i>→</i><span>reconocimiento</span><i>→</i><span>cada consulta al modelo</span><i>→</i><span>cada herramienta</span><i>→</i><span>primera señal</span><i>→</i><span>fin</span></div>
+  </div>
+
+  <div class="rule-top">
+    <h3>Para decidir con el equipo</h3>
+  </div>
+  <div class="qs">
+    <div class="q"><span class="qn">1</span><div><p>¿Dónde vive el camino rápido: backend (S1) o TUI y host (S2)? Afecta el contrato.</p><span class="tag out">P1</span></div></div>
+    <div class="q"><span class="qn">2</span><div><p>¿Qué frases entran al catálogo inicial?</p><span class="tag out">P1</span></div></div>
+    <div class="q"><span class="qn">3</span><div><p>¿Aceptamos herramientas compuestas y quitar la verificación por captura por defecto?</p><span class="tag out">P2</span></div></div>
+    <div class="q"><span class="qn">4</span><div><p>¿Cómo debe confirmar el control de la PC: por tipo de acción en vez de por palabras?</p><span class="tag out">P2</span></div></div>
+    <div class="q"><span class="qn">5</span><div><p>¿Qué TTS usamos para la respuesta por frases?</p><span class="tag out">P4</span></div></div>
+    <div class="q"><span class="qn">6</span><div><p>¿Hacemos el benchmark de IA local (P5) y con qué modelos?</p><span class="tag out">P5</span></div></div>
+  </div>
+
+  <div class="statement" style="padding:5mm 7mm">
+    <p style="font:400 13pt/1.35 C059,serif">Cuando el equipo acuerde, lo elegido pasa a <code style="background:#333;color:#F7F3EC">docs/decisiones.md</code> (revisa D13, D14 y D17). Hasta entonces, esto es una <b style="color:#FF8A99">propuesta para discutir</b>.</p>
+  </div>
+  <div class="foot"><span>Fuente: § Cómo medimos, § Para decidir con el equipo</span><span>Medir y decidir</span></div>
+</section>
+
+</body>
+</html>

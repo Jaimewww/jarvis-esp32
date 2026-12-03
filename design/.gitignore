@@ -1,0 +1,3 @@
+# gentle-design canvas previews (browser profiles, renders) and exported bundles
+.preview/
+*.zip

@@ -1,0 +1,49 @@
+{
+  "title": "Jarvis TUI: one theme for both views",
+  "brief": "Six unified theme proposals for the Jarvis host TUI. Each artboard shows the approved user view (08 Story chat polished) and the approved developer view (06 Pipeline refined, f2) at 140x40 with unchanged layout and content, rendered in one shared visual system: one token palette with colour for state only, one typography, rounded cards on both screens, one glyph set, one header, input and footer style, and the accent gradient on every bar and meter.",
+  "feature": "odd/tasks/s2-track.md",
+  "artboards": [
+    {
+      "file": "01-teal.html",
+      "title": "Teal",
+      "tradeoff": "Familiar from the approved user view; mint accent and green ok sit close in hue",
+      "width": 1440,
+      "height": 1998
+    },
+    {
+      "file": "02-plum.html",
+      "title": "Plum",
+      "tradeoff": "Warmest and most intimate; an orange accent needs a cyan live so state never reads as brand",
+      "width": 1440,
+      "height": 1998
+    },
+    {
+      "file": "03-graphite.html",
+      "title": "Graphite",
+      "tradeoff": "Calmest for long sessions; the least personality of the six",
+      "width": 1440,
+      "height": 1998
+    },
+    {
+      "file": "04-paper.html",
+      "title": "Paper",
+      "tradeoff": "Most distinctive and best in a lit room; a light window stands out among dark terminals",
+      "width": 1440,
+      "height": 1998
+    },
+    {
+      "file": "05-gentleman-cute.html",
+      "title": "Gentleman Cute",
+      "tradeoff": "Matches the terminal you already use; soft pinks keep accent and failed apart by lightness and hue",
+      "width": 1440,
+      "height": 1998
+    },
+    {
+      "file": "06-gentleman-sexy.html",
+      "title": "Gentleman Sexy",
+      "tradeoff": "Most striking; a hot-pink accent sits nearest to failed, so failed leans on ✗ and a tinted row",
+      "width": 1440,
+      "height": 1998
+    }
+  ]
+}
