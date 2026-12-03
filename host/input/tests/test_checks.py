@@ -545,7 +545,13 @@ class KeysLeaveUnsentTest(unittest.TestCase):
     def test_typing_keys_mark(self) -> None:
         for keys in ["KP_1", "KP_Add", "at", "asterisk", "ntilde", "aacute", "parenleft", "altgr+2",
                      "x", "shift+x", "space", "shift+1", "ctrl+v", "ctrl+shift+v", "shift+Insert",
-                     "Return x", "Left KP_Multiply"]:
+                     "Return x", "Left KP_Multiply", "XF86Paste", "x Return XF86Paste"]:
+            self.assertIs(self.unsent(keys), True, keys)
+
+    def test_enter_with_a_modifier_keeps_it_unsent(self) -> None:
+        # L12: shift+Return is a new line in most chats, and ctrl/alt+Return send in some apps
+        # and not in others, so only a bare Enter counts as sent.
+        for keys in ["x shift+Return", "x ctrl+Return", "x alt+KP_Enter", "shift+Return"]:
             self.assertIs(self.unsent(keys), True, keys)
 
     def test_non_typing_keys_and_commands_change_nothing(self) -> None:

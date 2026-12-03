@@ -197,7 +197,7 @@ everything else as `-k`: key names, or `0x…` keysyms for text, so argv has no 
   `ctrl+v`, `ctrl+shift+v` and `shift+Insert` do count) or is a non-typing key (arrows,
   Home/End, Page_Up/Down, Insert, BackSpace, Delete, Escape, Tab, F1-F35, Menu, Print, Pause,
   the locks, modifier keysyms, XF86 keys; `checks._NON_TYPING_KEYS`); `altgr` combos type. A
-  cut or failed text counts as pending too; non-typing keys change nothing; an Enter clears its
+  cut or failed text counts as pending too; non-typing keys change nothing; a bare Enter (no modifier; Shift+Enter is a new line) clears its
   own window. A confirmed click clears every window once `wlrctl` clicked (exit 0; if it fails
   the marks stay; a refused one changes nothing, so the next click asks again); revoke and expiry clear every
   window, and an action cut by a revoke marks nothing. The helper has no notion of the agent's

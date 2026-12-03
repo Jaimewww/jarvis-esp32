@@ -662,7 +662,8 @@ _KEY_COMMAND_MODS = frozenset({"ctrl", "alt", "logo"})  # altgr types (third-lev
 
 def _types(mods: frozenset[str], key: str) -> bool:
     """Whether a press (lowercase key) types a character or pastes."""
-    if ("ctrl" in mods and key == "v") or (mods == _SHIFT and key in _INSERT_KEYS):
+    if (("ctrl" in mods and key == "v") or (mods == _SHIFT and key in _INSERT_KEYS)
+            or key == "xf86paste"):
         return True  # paste
     if mods & _KEY_COMMAND_MODS:
         return False  # a command
@@ -673,12 +674,15 @@ def keys_leave_unsent(args: list[str]) -> bool | None:
     """S5: whether a key op that ran leaves typed text unsent in its window (True), sends it
     (False: an Enter with nothing typed or pasted after it), or does not change it (None: only
     moves, deletes, commands or other non-typing keys). By exclusion (L11): every key types unless
-    it is in `_NON_TYPING_KEYS`, a function or XF86 key, or pressed with ctrl/alt/logo (pastes
-    count as typing). `args` is parse_keys output."""
+    it is in `_NON_TYPING_KEYS`, a function or XF86 key, or pressed with ctrl/alt/logo (pastes,
+    XF86Paste included, count as typing). An Enter with any modifier keeps it unsent (L12).
+    `args` is parse_keys output."""
     state: bool | None = None
     for mods, key in key_combos(args):
-        if key in _RETURN_KEYS:
-            state = False
+        if key in _RETURN_KEYS and not mods:
+            state = False  # only a bare Enter sends (L12): shift+Return is a new line in chats
+        elif key in _RETURN_KEYS:
+            state = True
         elif _types(mods, key):
             state = True
     return state

@@ -1756,7 +1756,7 @@ class UnsentClickTest(Base):
 
     async def test_no_prompt_after_enter(self) -> None:
         for reqs in [[{"op": "type", "text": "hola"}, {"op": "key", "keys": "Return"}],
-                     [{"op": "type", "text": "hola"}, {"op": "key", "keys": "ctrl+KP_Enter"}],
+                     [{"op": "type", "text": "hola"}, {"op": "key", "keys": "KP_Enter"}],
                      [{"op": "type", "text": "hola\n"}]]:
             for req in reqs:
                 self.assertEqual(await self.agent(req), {"ok": True}, req)
