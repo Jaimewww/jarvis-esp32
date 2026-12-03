@@ -52,6 +52,9 @@ without screenshots, through `wlrctl` (wlr-virtual-pointer, implemented by niri 
   window, a click there (allowed or refused) or the end of the grant.
 - [x] T6 S6 — revoke-mid-move test + OFF message; deterministic timing test. Route: same
   worker, separate commit. Commit: 9b95f08 (tests only: the code already answered OFF)
+- [x] T7 S5 — fixes from L9: mark cleared only on a confirmed click or Enter; `key` ops that
+  type characters or paste mark unsent unless the sequence ends in Enter; no re-mark after a
+  revoke; blocklist re-checked after a confirmed click. Route: same worker. Commit: f49a73f
 - [ ] T3 S1-S5 — live check on the user's niri session once `wlrctl` is installed: move,
   click on an allowed window, click refused on a blocked window (terminal), scroll,
   `jarvis-stop`. Route: inline with the user. Blocked: user runs `yay -S wlrctl` (sudo).
@@ -85,6 +88,13 @@ without screenshots, through `wlrctl` (wlr-virtual-pointer, implemented by niri 
   S1-S4; RDD review (risk, resilience, reliability) approved and closed, lineage
   review-58c9dd8f705da418, 5 advisory findings; PR #54 opened, CI green. Not merged: S5/S6
   first.
+- L9 (2026-12-03, verify on 80f5225..99b2094): S6 pass; S5 fail on H1: the unsent mark is
+  cleared before asking, so a refused/timed-out/no-TUI click can be repeated without a prompt,
+  against D23 "una acción negada no la cambia". Also M1 (text typed through `key` never
+  marked; "Return x y" counts as sent), L1 (revoke during typing re-adds the mark), L2 (no
+  blocklist re-check after a confirmed click). Parent decision: fix H1, M1, L1, L2 in T7 (S5).
+  M2 (keyboard focus moved by `pc_focus_window` while the pointer stays elsewhere, so the
+  click checks the wrong window) is an S2 design limit: goes to the user and T3.
 - L8 (2026-12-03, user): on R1-001 chose "Confirmar el clic si hay texto escrito sin enviar
   (recomendado)" (S5). R1-002/R3-003 (focus-follows-mouse unchecked at runtime) stay
   documented per S2. R3-001/R3-002 taken by the parent as S6.
