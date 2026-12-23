@@ -41,6 +41,9 @@ GRIM_TIMEOUT_S = 15.0
 OPEN_WAIT_S = 5.0
 MEDIA_TIMEOUT_S = 3.0
 WLRCTL_TIMEOUT_S = 3.0
+UNDER_POINTER = "La ventana bajo el puntero"
+PICK_TIMEOUT_S = 2.0
+PICK_PROBE_WAIT_S = 0.1  # niri starts a pick asynchronously; measured ready well under 50 ms
 POINTER_STEP_PAUSE_S = 0.015  # between move steps: 12 steps glide in well under a second (S1)
 FOCUS_CONFIRM_S, FOCUS_POLL_S = 0.5, 0.05
 RESTORE_DELAY_S = 0.1  # let the target app take the last keys before focus goes back (S16)
@@ -557,16 +560,11 @@ class Helper:
         window: checks.FocusedWindow | None = None
         confirmed = False
         if action == "click":
-            # S2: with niri's focus-follows-mouse the window under the pointer is the focused one,
-            # so the keyboard's blocklist applies to it before every click.
-            window = await self._focus()
-            if window is None:
-                raise Deny("No hay ninguna ventana enfocada bajo el puntero; no se hace clic.")
-            reason = checks.blocked_reason(window, screenshot=False)
-            if reason:
-                raise Deny(f"{reason} No se hace clic.")
+            # S7: the keyboard's blocklist applies to the window that will get the click, which is
+            # not always the focused one.
+            window, prev_id = await self._click_target()
             if self._unsent:  # L10: any click, whatever window has focus
-                await self._confirm_unsent_click(window)
+                await self._confirm_unsent_click(window, prev_id)
                 confirmed = True
         log.info("pointer %s %s", action, " ".join(argvs[0][3:]) if action != "move"
                  else f"{req.get('dx', 0)} {req.get('dy', 0)} ({len(argvs)} pasos)")
@@ -589,10 +587,62 @@ class Helper:
                     self._mark_unsent(window)
         return {"ok": True}
 
+    async def _click_target(self) -> tuple[checks.FocusedWindow, int | None]:
+        """The vetted window a click would hit, and the id of the one that had the focus.
+
+        Picking focuses the window under the pointer, as a click does. A refusal gives the focus
+        back; and as focusing can scroll the view, a newly focused window is picked again.
+        """
+        prev = await self._focus()
+        prev_id = prev.id if prev is not None else None
+        self._still_enabled()
+        window: checks.FocusedWindow | None = None
+        try:
+            window = await self._window_under_pointer()
+            if window is None:
+                raise Deny("No hay ninguna ventana bajo el puntero; no se hace clic.")
+            if window.id != prev_id:
+                self._still_enabled()
+                again = await self._window_under_pointer()
+                if again is None or again.id != window.id:
+                    raise Deny("La ventana bajo el puntero cambió; no se hace clic.")
+                window = again
+            reason = checks.blocked_reason(window, screenshot=False, subject=UNDER_POINTER)
+            if reason:
+                raise Deny(f"{reason} No se hace clic.")
+        except Deny:
+            await self._restore_focus(prev_id, window.id if window is not None else None)
+            raise
+        return window, prev_id
+
+    async def _window_under_pointer(self) -> checks.FocusedWindow | None:
+        """The window under the pointer, or None (a gap, a panel, the overview, the lock screen).
+
+        niri has no query for it, but `pick-window` answers with the window under the next button
+        press and keeps that press from every app. The probe uses `forward`, the least harmful
+        button if it ever reached an app, and repeats until niri answers: a pick left open would
+        swallow the user's next click. Neither process is tracked, so a revoke cannot leave one
+        open; the caller re-checks the permission before the real click.
+        """
+        unreadable = "No pude saber qué ventana está bajo el puntero (niri); no se hace clic."
+        pick = asyncio.create_task(self._run(["niri", "msg", "-j", "pick-window"],
+                                             timeout=PICK_TIMEOUT_S, capture=True, track=False))
+        while not (await asyncio.wait({pick}, timeout=PICK_PROBE_WAIT_S))[0]:
+            with contextlib.suppress(Deny):  # without a probe the pick times out and is refused
+                await self._run(["wlrctl", "pointer", "click", "forward"], timeout=WLRCTL_TIMEOUT_S,
+                                capture=False, track=False)
+        try:
+            code, out = pick.result()
+            if code == 0:
+                return checks.parse_focused_window(out.decode("utf-8"))
+        except (Deny, UnicodeDecodeError, ValueError):
+            pass
+        raise Deny(unreadable)
+
     def _mark_unsent(self, window: checks.FocusedWindow) -> None:
         self._unsent[window.id] = f"{window.app_id or '?'} («{window.title[:60]}»)"
 
-    async def _confirm_unsent_click(self, window: checks.FocusedWindow) -> None:
+    async def _confirm_unsent_click(self, window: checks.FocusedWindow, prev_id: int | None) -> None:
         """S5 (D23, L10): while any window has text typed without Enter, a click could send it;
         ask first. The caller clears the marks (all of them) once the confirmed click ran; a
         refused one changes nothing."""
@@ -600,15 +650,17 @@ class Helper:
         where = "; ".join(labels[:3]) + (f" y {len(labels) - 3} más" if len(labels) > 3 else "")
         message = (f"hacer clic en {window.app_id or '?'} («{window.title[:80]}»). Jarvis escribió "
                    f"texto y no mandó Enter en {where} (texto sin enviar): un clic podría enviarlo.")
+        # The answer is typed in the TUI: left on this window, the focus would send it there.
+        await self._restore_focus(prev_id, window.id)
+        self._still_enabled()
         if not await self._confirm("¿Permitir que Jarvis haga clic?", message):
             raise Deny("El usuario no confirmó la acción (denegada, sin respuesta o sin TUI conectada).")
         self._still_enabled()
-        again = await self._focus()  # the pointer may have moved to another window while asking
-        if again is None or again.id != window.id:
-            raise Deny("El foco cambió mientras se pedía confirmación; no se hizo clic.")
-        reason = checks.blocked_reason(again, screenshot=False)  # its title may have changed
-        if reason:
-            raise Deny(f"{reason} No se hace clic.")
+        again, prev_id = await self._click_target()  # the pointer or the title may have changed
+        if again.id != window.id:
+            await self._restore_focus(prev_id, again.id)
+            raise Deny("La ventana bajo el puntero cambió mientras se pedía confirmación; "
+                       "no se hizo clic.")
 
     async def _list_windows(self) -> list[checks.Window]:
         unreadable = "No pude leer la lista de ventanas (niri)."
@@ -735,7 +787,7 @@ class Helper:
             raise Deny(f"intent debe ser texto de hasta {checks.MAX_INTENT_CHARS} caracteres")
         return intent
 
-    async def _restore_focus(self, prev_id: int | None, target_id: int) -> None:
+    async def _restore_focus(self, prev_id: int | None, target_id: int | None) -> None:
         """Best effort (S16): give focus back to the user's window if it still exists."""
         if prev_id is None or prev_id == target_id:
             return

@@ -40,6 +40,9 @@ without screenshots, through `wlrctl` (wlr-virtual-pointer, implemented by niri 
 - S6 (review findings R3-001, R3-002): a test proves a revoke during a multi-step move stops
   the remaining `wlrctl` steps and the request gets the OFF message; the move-timing test
   stops depending on wall-clock time on a loaded runner.
+- S7 (replaces the S2 precondition, L15): the click guard checks the window under the pointer,
+  whatever window has the focus and whatever niri's focus mode is. No window there, a blocked
+  one or no answer = no click. A refused click, or the D23 prompt, gives the focus back.
 
 ## Tasks
 
@@ -67,10 +70,15 @@ without screenshots, through `wlrctl` (wlr-virtual-pointer, implemented by niri 
   modifier keeps the text unsent). Route: inline. Commit: 4e70df7
 - [x] T11 S5-S6 (L13) — follow-ups R1-001, R3-001, R3-002, R3-003. Route: gentle-ai-worker
   (branch `fix/pc-cursor-followups`). Commit: 140d9a3
-- [ ] T3 S1-S5 — live check on the user's niri session once `wlrctl` is installed: move,
+- [x] T12 S7 — pick the window under the pointer before every click. Route: inline (branch
+  `fix/pc-cursor-hover-guard`). Commits: 0dcd1eb, 77a070d
+- [ ] T3 S1-S7 — live check on the user's niri session once `wlrctl` is installed: move,
   click on an allowed window, click refused on a blocked window (terminal), scroll,
-  `jarvis-stop`. Route: inline with the user. Blocked: user runs `yay -S wlrctl` (sudo).
-- [ ] T4 — independent verify (item 2), RDD assess with escalate, PR, CI. Route: parent.
+  `jarvis-stop`. Route: inline with the user. `wlrctl` installed 2026-12-03; the helper half
+  passed on a nested niri (L16). Pending: reinstall `jarvis-input`, then the TUI prompt and
+  `jarvis-stop` on the real session.
+- [x] T4 — independent verify (item 2), RDD assess with escalate, PR, CI. Route: parent.
+  Evidence: L7, L13, L14 (PRs #54 and #55 merged).
 
 ## Log
 
@@ -137,3 +145,25 @@ without screenshots, through `wlrctl` (wlr-virtual-pointer, implemented by niri 
 - L8 (2026-12-03, user): on R1-001 chose "Confirmar el clic si hay texto escrito sin enviar
   (recomendado)" (S5). R1-002/R3-003 (focus-follows-mouse unchecked at runtime) stay
   documented per S2. R3-001/R3-002 taken by the parent as S6.
+- L15 (2026-12-22, user): "en que nos quedamos por aca?", then "has cosas que puedes hacer sin
+  necesitarme". Finding (parent): on 2026-12-04 the user made click-to-focus the default in the
+  dotfiles (eac61e6), with hover focus as a switch using `max-scroll-amount="0%"`, so the S2
+  precondition no longer holds by default. Also, even with hover focus, `pc_focus_window` could
+  leave the pointer over a terminal while the guard checked another window. Decision (parent): S7.
+- L16 (2026-12-22, evidence): niri 26.04 source and a nested niri with real `wlrctl`:
+  `pick-window` plus a `forward` press 50 ms later gave the right window 15/15 times and the app
+  got no press; with no wait the press can reach the app, hence the 0.1 s wait and `forward`; an
+  abandoned pick swallows the next click, hence the repeated probe. Any press focuses the window
+  under the pointer. Helper end to end there, click-to-focus: click over a terminal with an
+  editor focused refused, clicks and scroll delivered, gap, no TUI and no grant refused. RED then
+  GREEN; jarvis-input 308 OK.
+- L17 (2026-12-22, verify on 0dcd1eb): S2, S4-S6 pass; S3 and S7 partial: a revoke could be
+  followed by a new pick (Medium), an unanswered pick kept the focus on the target, and a revoke
+  while giving the focus back still showed the prompt. Fixed inline with the missing tests (RED
+  then GREEN; jarvis-input 310 OK, gentle-dot 125/125) and rechecked on the nested niri. Left as
+  is: if every probe fails, a pick can stay open and swallow one click.
+- L18 (2026-12-22, evidence): RDD review of main..77a070d (risk, resilience, reliability) approved
+  and closed, lineage review-0bbf7c318993d233. Advisories: R3-002 (tests tied to the probe wait)
+  and the README claim fixed; R1-001/R3-001/R4-002 (a late niri could let one `forward` press
+  reach the app) accepted, niri gives no signal that a pick is ready; R4-001 (failed probes are
+  not logged) left open.

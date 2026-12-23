@@ -160,7 +160,8 @@ propia solicitud desde `main`; worktree `jarvis-esp32-worktrees/pi-next`.
     y script de parada `host/bin/jarvis-stop`.
   - [x] T14b: TUI: `/control on|off|status`, cuenta regresiva, y respuesta a los `ask` de
     confirmación.
-- [ ] T15 (S10, etapa c): cursor.
+- [ ] T15 (S10, etapa c): cursor. Código en main (PRs #54, #55); falta la prueba en vivo (T3 de
+  `pc-cursor.md`).
 - [x] T16 (S11): grabar desde la TUI (tecla para hablar). `host/`. Rama
   `feat/tui-push-to-talk`. Commit `460d28c`, solicitud #19 (`d631fb6`).
 - [x] T17 (S10, etapa a): reglas del agente para abrir apps sin bloquear

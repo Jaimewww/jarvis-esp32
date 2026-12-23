@@ -667,25 +667,19 @@ Cursor (`pc_pointer`, etapa c de D20): mover el puntero (`dx`/`dy` en píxeles r
 hacer clic (`left`, `right` o `middle`) y desplazar (`up`/`down`, 1 a 10 pasos de rueda). Es
 para órdenes explícitas ("clic", "bajá", "mové a la derecha"), sin capturas. Necesita
 `/control on`, va con el mismo candado y el mismo límite de acciones que el teclado, y antes
-de cada clic el ayudante aplica la lista de bloqueo del teclado a la ventana enfocada (una
-terminal, un gestor de contraseñas o los ajustes = clic negado). Mientras alguna ventana tenga
+de cada clic el ayudante aplica la lista de bloqueo del teclado a la ventana que está bajo el
+puntero, tenga o no el foco (una terminal, un gestor de contraseñas o los ajustes = clic
+negado; también si no hay ninguna ventana ahí, por ejemplo sobre un panel). Mientras alguna ventana tenga
 texto que el agente escribió sin mandar Enter, todo clic, en cualquier ventana, pide
 confirmación en la TUI (podría enviar el texto); sin texto pendiente los clics no preguntan.
-Requisitos:
+Requisito:
 
 * `wlrctl` instalado (está en AUR, no en los repos oficiales: `yay -S wlrctl` o
   `paru -S wlrctl`). Sin él, el ayudante contesta "Falta wlrctl … Pídele al usuario que lo
   instale". Nada lo instala solo, igual que `wtype`.
-* `focus-follows-mouse` en el bloque `input` de la configuración de niri. Así la ventana bajo
-  el puntero es la enfocada, y la lista de bloqueo se aplica a la ventana que recibe el clic
-  (niri no informa la posición del puntero). Sin `max-scroll-amount`, para que también tomen
-  el foco las ventanas visibles solo en parte:
 
-  ```kdl
-  input {
-      focus-follows-mouse
-  }
-  ```
+No hace falta `focus-follows-mouse` en niri: el ayudante le pregunta a niri qué ventana está
+bajo el puntero (`niri msg pick-window`) antes de cada clic.
 
 La TUI habla con el ayudante por `$XDG_RUNTIME_DIR/jarvis-control/control.sock` (JSON por
 líneas; solo la TUI y `jarvis-stop`). Ya no escribe ningún archivo de permiso.

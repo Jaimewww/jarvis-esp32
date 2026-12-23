@@ -333,9 +333,9 @@ c no se habilitan sin ellos.
 puntero (en pasos cortos, para que se deslice), hace clic y desplaza con `wlrctl`, solo ante
 órdenes explícitas y sin capturas. Lleva los mismos resguardos que el teclado: permiso con
 vencimiento, el mismo candado y límite de acciones, y la parada de emergencia corta `wlrctl`.
-Antes de cada clic aplica la lista de bloqueo a la ventana enfocada; con `focus-follows-mouse`
-en niri (requisito documentado en `host/README.md`), esa es la ventana bajo el puntero, porque
-niri no informa dónde está el puntero.
+Antes de cada clic aplica la lista de bloqueo a la ventana bajo el puntero. Desde el
+2026-12-22 se la pregunta a niri con `pick-window`, así que ya no hace falta
+`focus-follows-mouse`, que además no cubría un cambio de foco por teclado.
 
 **Diagnóstico de la etapa a (2026-11-20):** el agente ya ejecuta órdenes del sistema,
 pero el servicio arrancó con el sistema, antes de que la sesión gráfica exportara

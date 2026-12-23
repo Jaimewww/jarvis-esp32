@@ -184,19 +184,26 @@ everything else as `-k`: key names, or `0x…` keysyms for text, so argv has no 
   `middle` → `wlrctl pointer click <button>`. `scroll`: `direction` `up`/`down`, `amount` 1–10
   wheel steps (default 3) → `wlrctl pointer scroll <±amount·15> 0` (dy first, positive = down).
   Needs the permission; action lock, rate limit, and the permission re-checked before every
-  `wlrctl` run (revoke kills a running one). Before every click the focused window gets the
-  keyboard blocklist (`blocked_reason`, terminals included) and no focused or a blocked window =
-  refused: with niri's `focus-follows-mouse` the focused window is the one under the pointer.
+  `wlrctl` run (revoke kills a running one), except that a pick already started is finished: left
+  open, it would swallow the user's next click. Before every click the window under the
+  pointer gets the keyboard blocklist (`blocked_reason`, terminals included); a blocked one, or
+  none (a gap, a panel, a launcher, the overview, the lock screen), = refused. niri has no query
+  for that window, so the helper runs `niri msg -j pick-window` and presses `forward` with
+  `wlrctl`: niri answers with the window and does not pass that press to the app (it
+  waits 0.1 s for niri to be ready; on a very slow machine that `forward` could reach the app). It works with any
+  focus mode, no `focus-follows-mouse` needed. The probe focuses that window, as a click does: if
+  it was not focused, it is picked again (focusing can scroll the view), and a refusal or the D23
+  prompt gives the focus back first. A click takes about 0.1 s more, 0.2 s on another window.
   No confirmation (D23), except S5 of `odd/tasks/pc-cursor.md`: after a `type` into a window,
   a `key` that types or pastes, or a middle click (it pastes the primary selection; L11), with
   no Enter after it in that window (a `key` whose last Enter has nothing typed or pasted after
   it, or a text ending in a newline), every click, on any window (L10), asks first with the
   D23 prompt and timeout (a click could send the typed text), naming the windows with unsent
-  text, and, once allowed, re-reads the focus and clicks only if it is the same window and not
+  text, and, once allowed, picks the window again and clicks only if it is the same one and not
   blocklisted. A key types unless it is pressed with ctrl/alt/logo (a command; the pastes
   `ctrl+v`, `ctrl+shift+v` and `shift+Insert` do count) or is a non-typing key (arrows,
   Home/End, Page_Up/Down, Insert, BackSpace, Delete, Escape, Tab, F1-F35, Menu, Print, Pause,
-  the locks, modifier keysyms, XF86 keys; `checks._NON_TYPING_KEYS`); `altgr` combos type. A
+  the locks, modifier keysyms, XF86 keys except `XF86Paste`, which pastes; `checks._NON_TYPING_KEYS`); `altgr` combos type. A
   cut or failed text counts as pending too; non-typing keys change nothing; a bare Enter (no modifier; Shift+Enter is a new line) clears its
   own window. A confirmed click clears every window once `wlrctl` clicked (exit 0; if it fails
   the marks stay; a refused one changes nothing, so the next click asks again); revoke and expiry clear every

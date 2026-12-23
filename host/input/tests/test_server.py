@@ -48,6 +48,22 @@ if name == "niri" and "focused-output" in sys.argv:
     sys.exit(item.get("exit", 0))
 if name == "niri" and "action" in sys.argv:
     sys.exit(int(read("niri_action_exit_" + sys.argv[-1], read("niri_action_exit", "0"))))
+if name == "wlrctl" and sys.argv[1:] == ["pointer", "click", "forward"]:
+    open(os.path.join(d, "probed"), "w").close()
+    sys.exit(0)
+if name == "niri" and "pick-window" in sys.argv:  # like niri: answers once a button is pressed
+    if read("pick_dead"):
+        time.sleep(30)
+    while not os.path.exists(os.path.join(d, "probed")):
+        time.sleep(0.005)
+    os.unlink(os.path.join(d, "probed"))
+    under = json.loads(read("under.json", "[]"))
+    if len(under) > 1:
+        with open(os.path.join(d, "under.json"), "w") as f:
+            json.dump(under[1:], f)
+    item = {{"stdout": json.dumps(under[0])}} if under else json.loads(read("focus.json"))[0]
+    sys.stdout.write(item.get("stdout", ""))
+    sys.exit(item.get("exit", 0))
 if name == "niri":
     path = os.path.join(d, "focus.json")
     with open(path) as f:
@@ -101,6 +117,10 @@ class Base(unittest.IsolatedAsyncioTestCase):
             "XDG_RUNTIME_DIR": str(self.runtime),
         })
         self.env.start()
+        # One probe per pick even on a slow runner, where the fake niri takes longer to answer.
+        probe_wait = mock.patch.object(server, "PICK_PROBE_WAIT_S", 0.3)
+        probe_wait.start()
+        self.addCleanup(probe_wait.stop)
         self.helper = server.Helper(self.runtime, confirm_timeout=self.confirm_timeout,
                                     idle_timeout=self.idle_timeout)
         await self.helper.start()
@@ -125,6 +145,10 @@ class Base(unittest.IsolatedAsyncioTestCase):
             else:
                 seq.append({"stdout": json.dumps(w)})
         (self.fake / "focus.json").write_text(json.dumps(seq))
+
+    def under(self, *windows: dict | None) -> None:
+        """Successive windows under the pointer (the last one repeats); by default, the focused one."""
+        (self.fake / "under.json").write_text(json.dumps(windows))
 
     def windows(self, *windows: dict[str, Any], exit: int = 0, raw: str | None = None) -> None:
         """The answer of `niri msg -j windows` (focused = is_focused)."""
@@ -1572,6 +1596,91 @@ class PointerTest(Base):
     def wlrctl(self) -> list[list[str]]:
         return [c["argv"] for c in self.calls("wlrctl")]
 
+    async def test_click_checks_the_window_under_the_pointer_not_the_focused_one(self) -> None:
+        # S7: with click-to-focus, or after pc_focus_window, the pointer can be over another window.
+        terminal = {"id": 3, "app_id": "foot", "title": "jarvis"}
+        self.under(terminal)  # EDITOR has the focus
+        res = await self.agent({"op": "pointer", "action": "click"})
+        self.assertFalse(res["ok"])
+        self.assertIn("La ventana bajo el puntero", res["error"])
+        self.assertIn("bloqueo", res["error"])
+        self.assertNotIn(["pointer", "click", "left"], self.wlrctl())
+        self.under(EDITOR)
+        self.focus(terminal)
+        self.assertEqual(await self.agent({"op": "pointer", "action": "click"}), {"ok": True})
+        self.assertEqual(self.wlrctl()[-1], ["pointer", "click", "left"])
+
+    async def test_refused_click_gives_the_focus_back(self) -> None:
+        # The probe press makes niri focus the window under the pointer.
+        self.windows(EDITOR)
+        self.under({"id": 3, "app_id": "foot", "title": "jarvis"})
+        self.assertFalse((await self.agent({"op": "pointer", "action": "click"}))["ok"])
+        self.assertEqual(self.calls("niri")[-1]["argv"], ["msg", "action", "focus-window", "--id", "7"])
+
+    async def test_window_that_moves_when_focused_is_refused(self) -> None:
+        # Focusing a partly visible window scrolls the view, so another one can end up there.
+        self.under(BRAVE, SEARCH)  # EDITOR has the focus; none is blocked
+        res = await self.agent({"op": "pointer", "action": "click"})
+        self.assertFalse(res["ok"])
+        self.assertIn("cambió", res["error"])
+        self.assertNotIn(["pointer", "click", "left"], self.wlrctl())
+        # the second pick is the one vetted: its title may have changed
+        self.under(BRAVE, {**BRAVE, "title": "Authentication Required"})
+        res = await self.agent({"op": "pointer", "action": "click"})
+        self.assertIn("bloqueo", res["error"])
+        self.assertNotIn(["pointer", "click", "left"], self.wlrctl())
+
+    async def test_no_window_under_the_pointer_is_refused(self) -> None:
+        self.under(None)  # a gap, a panel, the overview or the lock screen; EDITOR has the focus
+        res = await self.agent({"op": "pointer", "action": "click"})
+        self.assertFalse(res["ok"])
+        self.assertIn("bajo el puntero", res["error"])
+        self.assertNotIn(["pointer", "click", "left"], self.wlrctl())
+
+    async def test_unanswered_pick_clicks_nothing(self) -> None:
+        (self.fake / "pick_dead").write_text("1")
+        self.windows(EDITOR)
+        with mock.patch.object(server, "PICK_TIMEOUT_S", 1.2):
+            res = await self.agent({"op": "pointer", "action": "click"})
+        self.assertFalse(res["ok"])
+        self.assertIn("bajo el puntero", res["error"])
+        self.assertGreater(len(self.wlrctl()), 1)  # it retries the probe, so no pick stays open
+        self.assertEqual({a[2] for a in self.wlrctl()}, {"forward"})
+        self.assertEqual(self.calls("niri")[-1]["argv"], ["msg", "action", "focus-window", "--id", "7"])
+
+    async def _click_with_revoke_before(self, tool: str) -> dict:
+        real = self.helper._run
+
+        async def run(argv: list[str], **kw: Any) -> tuple[int, bytes]:
+            if tool in argv and self.helper._enabled():
+                self.assertTrue((await self.control({"op": "revoke"}))["ok"])
+            return await real(argv, **kw)
+
+        with mock.patch.object(self.helper, "_run", run):
+            return await self.agent({"op": "pointer", "action": "click"})
+
+    async def test_revoke_starts_no_new_pick(self) -> None:
+        self.under(BRAVE)  # not focused, so it would be picked twice
+        for tool, presses in [("focused-window", 0), ("wlrctl", 1)]:
+            await self.grant()
+            before = len(self.wlrctl())
+            res = await self._click_with_revoke_before(tool)
+            self.assertEqual(res, {"ok": False, "error": server.OFF}, tool)
+            self.assertEqual(len(self.wlrctl()) - before, presses, tool)
+
+    async def test_revoke_while_picking_clicks_nothing(self) -> None:
+        real = self.helper._run
+
+        async def run(argv: list[str], **kw: Any) -> tuple[int, bytes]:
+            if argv[0] == "wlrctl":
+                self.assertTrue((await self.control({"op": "revoke"}))["ok"])
+            return await real(argv, **kw)
+
+        with mock.patch.object(self.helper, "_run", run):
+            res = await self.agent({"op": "pointer", "action": "click"})
+        self.assertEqual(res, {"ok": False, "error": server.OFF})
+        self.assertEqual(self.wlrctl(), [["pointer", "click", "forward"]])
+
     async def test_move_glides_in_short_steps_well_under_a_second(self) -> None:
         # S6: no wall clock; the steps and the pauses between them add up to well under a second.
         # The patch reaches the shared asyncio.sleep (R3-001), so only the step pause is counted.
@@ -1607,13 +1716,14 @@ class PointerTest(Base):
         self.assertEqual(res, {"ok": False, "error": server.OFF})
         self.assertEqual(len(self.calls("wlrctl")), 2)  # 10 of the 12 steps never ran
 
-    async def test_click_checks_the_focused_window_then_clicks(self) -> None:
+    async def test_click_picks_the_window_then_clicks(self) -> None:
         for req, button in [({}, "left"), ({"button": "left"}, "left"), ({"button": "right"}, "right"),
                             ({"button": "middle"}, "middle")]:
             self.assertEqual(await self.agent({"op": "pointer", "action": "click", **req}), {"ok": True})
             self.assertEqual(self.wlrctl()[-1], ["pointer", "click", button])
-        self.assertEqual([c["name"] for c in self.calls()], ["niri", "wlrctl"] * 4)
-        self.assertEqual(self.calls("niri")[0]["argv"], ["msg", "-j", "focused-window"])
+        self.assertEqual([c["name"] for c in self.calls()], ["niri", "niri", "wlrctl", "wlrctl"] * 4)
+        self.assertEqual(self.calls("niri")[1]["argv"], ["msg", "-j", "pick-window"])
+        self.assertEqual(self.wlrctl()[0], ["pointer", "click", "forward"])  # niri keeps this one
 
     async def test_scroll(self) -> None:
         self.focus({"exit": 1})  # scrolling reads no window
@@ -1638,10 +1748,10 @@ class PointerTest(Base):
             self.assertFalse(res["ok"], w)
             self.assertIn("bloqueo", res["error"])
             self.assertIn("clic", res["error"])
-        for answer in [{"stdout": "null"}, {"exit": 1}]:  # no focused window, or unreadable
+        for answer in [{"stdout": "null"}, {"exit": 1}]:  # no window there, or unreadable
             self.focus(answer)
             self.assertFalse((await self.agent({"op": "pointer", "action": "click"}))["ok"], answer)
-        self.assertEqual(self.calls("wlrctl"), [])
+        self.assertEqual({a[2] for a in self.wlrctl()}, {"forward"})  # only the probes
 
     async def test_rejects_invalid_requests(self) -> None:
         for req in [{"op": "pointer"}, {"op": "pointer", "action": "drag"}, {"op": "pointer", "action": "move"},
@@ -1683,7 +1793,7 @@ class PointerTest(Base):
         self.assertEqual(res, {"ok": True})
         [c] = self.calls("wtype")
         self.assertEqual(c["argv"], slots.key_argv(["-M", "ctrl", "-k", "l", "-m", "ctrl"])[1:])
-        self.assertEqual(len(self.calls("wlrctl")), 1)
+        self.assertEqual(self.wlrctl(), [["pointer", "click", "forward"], ["pointer", "click", "left"]])
 
     async def test_control_socket_does_not_know_it(self) -> None:
         res = await self.control({"op": "pointer", "action": "click"})
@@ -1701,7 +1811,8 @@ class UnsentClickTest(Base):
         self.helper._limiter = server.checks.RateLimiter(100, server.RATE_WINDOW_S)
 
     def clicks(self) -> int:
-        return len([c for c in self.calls("wlrctl") if c["argv"][:2] == ["pointer", "click"]])
+        return len([c for c in self.calls("wlrctl") if c["argv"][:2] == ["pointer", "click"]
+                    and c["argv"][2] != "forward"])  # the probe is not a click
 
     async def _click_asks(self, allow: bool, button: str = "left") -> tuple[dict, dict]:
         r, w = await self.subscribe()
@@ -1822,7 +1933,8 @@ class UnsentClickTest(Base):
         res, ev = await self._click_asks(allow=False)  # a left click anywhere now asks
         self.assertFalse(res["ok"])
         self.assertIn("Notas", ev["message"])
-        self.assertEqual(self.calls("wlrctl")[-1]["argv"], ["pointer", "click", "middle"])
+        self.assertIn(["pointer", "click", "middle"], [c["argv"] for c in self.calls("wlrctl")])
+        self.assertEqual(self.clicks(), 1)
 
     async def test_confirmed_middle_click_clears_all_marks_then_marks_its_window(self) -> None:
         # R3-003: the confirmed click clears every mark, then its paste marks its own window.
@@ -1953,18 +2065,53 @@ class UnsentClickTest(Base):
     async def test_blocked_window_after_confirming_clicks_nothing(self) -> None:
         # L2: same window id, but after the prompt it is a blocked window (a security dialog title).
         self.assertEqual(await self.agent({"op": "type", "text": "hola"}), {"ok": True})
-        self.focus(EDITOR, {**EDITOR, "title": "Authentication Required"})
+        self.under(EDITOR, {**EDITOR, "title": "Authentication Required"})
         res, _ = await self._click_asks(allow=True)
         self.assertFalse(res["ok"])
         self.assertIn("bloqueo", res["error"])
         self.assertEqual(self.clicks(), 0)
 
-    async def test_focus_change_while_asking_clicks_nothing(self) -> None:
+    async def test_focus_is_given_back_before_asking(self) -> None:
+        # The probe focused the clicked window: an answer typed there could send the pending text.
         self.assertEqual(await self.agent({"op": "type", "text": "hola"}), {"ok": True})
-        self.focus(EDITOR, {"id": 3, "app_id": "foot", "title": "jarvis"})  # moved while asking
+        tui = {"id": 3, "app_id": "foot", "title": "jarvis"}
+        self.windows(EDITOR, tui)
+        self.focus(tui)
+        self.under(EDITOR)
+        real, before = self.helper._confirm, []
+
+        async def confirm(*a: Any) -> bool:
+            before.append(self.calls("niri")[-1]["argv"])
+            return await real(*a)
+
+        with mock.patch.object(self.helper, "_confirm", confirm):
+            res, _ = await self._click_asks(allow=True)
+        self.assertEqual(res, {"ok": True})
+        self.assertEqual(before, [["msg", "action", "focus-window", "--id", "3"]])
+        self.assertEqual(self.clicks(), 1)
+
+    async def test_revoke_before_asking_shows_no_prompt(self) -> None:
+        self.assertEqual(await self.agent({"op": "type", "text": "hola"}), {"ok": True})
+
+        async def restore(*_: Any) -> None:
+            await self.control({"op": "revoke"})
+
+        with mock.patch.object(self.helper, "_restore_focus", restore), \
+                mock.patch.object(self.helper, "_confirm", mock.AsyncMock()) as confirm:
+            res = await self.agent({"op": "pointer", "action": "click"})
+        self.assertEqual(res, {"ok": False, "error": server.OFF})
+        confirm.assert_not_awaited()
+
+    async def test_window_change_while_asking_clicks_nothing(self) -> None:
+        self.assertEqual(await self.agent({"op": "type", "text": "hola"}), {"ok": True})
+        tui = {"id": 3, "app_id": "foot", "title": "jarvis"}
+        self.windows(EDITOR, SEARCH, tui)
+        self.focus(tui)
+        self.under(EDITOR, EDITOR, SEARCH)  # moved while asking
         res, _ = await self._click_asks(allow=True)
+        self.assertEqual(self.calls("niri")[-1]["argv"], ["msg", "action", "focus-window", "--id", "3"])
         self.assertFalse(res["ok"])
-        self.assertIn("foco", res["error"])
+        self.assertIn("bajo el puntero cambió", res["error"])
         self.assertEqual(self.clicks(), 0)
 
     async def test_keyboard_confirmations_unchanged_with_text_pending(self) -> None:
