@@ -595,21 +595,23 @@ class Helper:
         """
         prev = await self._focus()
         prev_id = prev.id if prev is not None else None
-        window = await self._window_under_pointer()
-        if window is None:
-            raise Deny("No hay ninguna ventana bajo el puntero; no se hace clic.")
+        self._still_enabled()
+        window: checks.FocusedWindow | None = None
         try:
+            window = await self._window_under_pointer()
+            if window is None:
+                raise Deny("No hay ninguna ventana bajo el puntero; no se hace clic.")
             if window.id != prev_id:
+                self._still_enabled()
                 again = await self._window_under_pointer()
                 if again is None or again.id != window.id:
                     raise Deny("La ventana bajo el puntero cambió; no se hace clic.")
                 window = again
-            self._still_enabled()
             reason = checks.blocked_reason(window, screenshot=False, subject=UNDER_POINTER)
             if reason:
                 raise Deny(f"{reason} No se hace clic.")
         except Deny:
-            await self._restore_focus(prev_id, window.id)
+            await self._restore_focus(prev_id, window.id if window is not None else None)
             raise
         return window, prev_id
 
@@ -650,6 +652,7 @@ class Helper:
                    f"texto y no mandó Enter en {where} (texto sin enviar): un clic podría enviarlo.")
         # The answer is typed in the TUI: left on this window, the focus would send it there.
         await self._restore_focus(prev_id, window.id)
+        self._still_enabled()
         if not await self._confirm("¿Permitir que Jarvis haga clic?", message):
             raise Deny("El usuario no confirmó la acción (denegada, sin respuesta o sin TUI conectada).")
         self._still_enabled()
@@ -784,7 +787,7 @@ class Helper:
             raise Deny(f"intent debe ser texto de hasta {checks.MAX_INTENT_CHARS} caracteres")
         return intent
 
-    async def _restore_focus(self, prev_id: int | None, target_id: int) -> None:
+    async def _restore_focus(self, prev_id: int | None, target_id: int | None) -> None:
         """Best effort (S16): give focus back to the user's window if it still exists."""
         if prev_id is None or prev_id == target_id:
             return

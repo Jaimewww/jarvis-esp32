@@ -1615,9 +1615,15 @@ class PointerTest(Base):
 
     async def test_window_that_moves_when_focused_is_refused(self) -> None:
         # Focusing a partly visible window scrolls the view, so another one can end up there.
-        self.under(BRAVE, {"id": 3, "app_id": "foot", "title": "jarvis"})  # EDITOR has the focus
+        self.under(BRAVE, SEARCH)  # EDITOR has the focus; none is blocked
         res = await self.agent({"op": "pointer", "action": "click"})
         self.assertFalse(res["ok"])
+        self.assertIn("cambió", res["error"])
+        self.assertNotIn(["pointer", "click", "left"], self.wlrctl())
+        # the second pick is the one vetted: its title may have changed
+        self.under(BRAVE, {**BRAVE, "title": "Authentication Required"})
+        res = await self.agent({"op": "pointer", "action": "click"})
+        self.assertIn("bloqueo", res["error"])
         self.assertNotIn(["pointer", "click", "left"], self.wlrctl())
 
     async def test_no_window_under_the_pointer_is_refused(self) -> None:
@@ -1629,12 +1635,34 @@ class PointerTest(Base):
 
     async def test_unanswered_pick_clicks_nothing(self) -> None:
         (self.fake / "pick_dead").write_text("1")
+        self.windows(EDITOR)
         with mock.patch.object(server, "PICK_TIMEOUT_S", 0.6):
             res = await self.agent({"op": "pointer", "action": "click"})
         self.assertFalse(res["ok"])
         self.assertIn("bajo el puntero", res["error"])
         self.assertGreater(len(self.wlrctl()), 1)  # it retries the probe, so no pick stays open
         self.assertEqual({a[2] for a in self.wlrctl()}, {"forward"})
+        self.assertEqual(self.calls("niri")[-1]["argv"], ["msg", "action", "focus-window", "--id", "7"])
+
+    async def _click_with_revoke_before(self, tool: str) -> dict:
+        real = self.helper._run
+
+        async def run(argv: list[str], **kw: Any) -> tuple[int, bytes]:
+            if tool in argv and self.helper._enabled():
+                self.assertTrue((await self.control({"op": "revoke"}))["ok"])
+            return await real(argv, **kw)
+
+        with mock.patch.object(self.helper, "_run", run):
+            return await self.agent({"op": "pointer", "action": "click"})
+
+    async def test_revoke_starts_no_new_pick(self) -> None:
+        self.under(BRAVE)  # not focused, so it would be picked twice
+        for tool, presses in [("focused-window", 0), ("wlrctl", 1)]:
+            await self.grant()
+            before = len(self.wlrctl())
+            res = await self._click_with_revoke_before(tool)
+            self.assertEqual(res, {"ok": False, "error": server.OFF}, tool)
+            self.assertEqual(len(self.wlrctl()) - before, presses, tool)
 
     async def test_revoke_while_picking_clicks_nothing(self) -> None:
         real = self.helper._run
@@ -2058,10 +2086,26 @@ class UnsentClickTest(Base):
         self.assertEqual(before, [["msg", "action", "focus-window", "--id", "3"]])
         self.assertEqual(self.clicks(), 1)
 
+    async def test_revoke_before_asking_shows_no_prompt(self) -> None:
+        self.assertEqual(await self.agent({"op": "type", "text": "hola"}), {"ok": True})
+
+        async def restore(*_: Any) -> None:
+            await self.control({"op": "revoke"})
+
+        with mock.patch.object(self.helper, "_restore_focus", restore), \
+                mock.patch.object(self.helper, "_confirm", mock.AsyncMock()) as confirm:
+            res = await self.agent({"op": "pointer", "action": "click"})
+        self.assertEqual(res, {"ok": False, "error": server.OFF})
+        confirm.assert_not_awaited()
+
     async def test_window_change_while_asking_clicks_nothing(self) -> None:
         self.assertEqual(await self.agent({"op": "type", "text": "hola"}), {"ok": True})
-        self.under(EDITOR, SEARCH)  # moved while asking
+        tui = {"id": 3, "app_id": "foot", "title": "jarvis"}
+        self.windows(EDITOR, SEARCH, tui)
+        self.focus(tui)
+        self.under(EDITOR, EDITOR, SEARCH)  # moved while asking
         res, _ = await self._click_asks(allow=True)
+        self.assertEqual(self.calls("niri")[-1]["argv"], ["msg", "action", "focus-window", "--id", "3"])
         self.assertFalse(res["ok"])
         self.assertIn("bajo el puntero cambió", res["error"])
         self.assertEqual(self.clicks(), 0)

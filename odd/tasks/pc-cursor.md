@@ -155,3 +155,8 @@ without screenshots, through `wlrctl` (wlr-virtual-pointer, implemented by niri 
   under the pointer. Helper end to end there, click-to-focus: click over a terminal with an
   editor focused refused, clicks and scroll delivered, gap, no TUI and no grant refused. RED then
   GREEN; jarvis-input 308 OK.
+- L17 (2026-12-22, verify on 0dcd1eb): S2, S4-S6 pass; S3 and S7 partial: a revoke could be
+  followed by a new pick (Medium), an unanswered pick kept the focus on the target, and a revoke
+  while giving the focus back still showed the prompt. Fixed inline with the missing tests (RED
+  then GREEN; jarvis-input 310 OK, gentle-dot 125/125) and rechecked on the nested niri. Left as
+  is: if every probe fails, a pick can stay open and swallow one click.

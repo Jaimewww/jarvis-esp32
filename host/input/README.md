@@ -184,11 +184,12 @@ everything else as `-k`: key names, or `0x…` keysyms for text, so argv has no 
   `middle` → `wlrctl pointer click <button>`. `scroll`: `direction` `up`/`down`, `amount` 1–10
   wheel steps (default 3) → `wlrctl pointer scroll <±amount·15> 0` (dy first, positive = down).
   Needs the permission; action lock, rate limit, and the permission re-checked before every
-  `wlrctl` run (revoke kills a running one). Before every click the window under the
+  `wlrctl` run (revoke kills a running one), except that a pick already started is finished: left
+  open, it would swallow the user's next click. Before every click the window under the
   pointer gets the keyboard blocklist (`blocked_reason`, terminals included); a blocked one, or
   none (a gap, a panel, a launcher, the overview, the lock screen), = refused. niri has no query
   for that window, so the helper runs `niri msg -j pick-window` and presses `forward` with
-  `wlrctl`: niri answers with the window and keeps that press from every app. It works with any
+  `wlrctl`: niri answers with the window and does not pass that press to the app. It works with any
   focus mode, no `focus-follows-mouse` needed. The probe focuses that window, as a click does: if
   it was not focused, it is picked again (focusing can scroll the view), and a refusal or the D23
   prompt gives the focus back first. A click takes about 0.1 s more, 0.2 s on another window.
