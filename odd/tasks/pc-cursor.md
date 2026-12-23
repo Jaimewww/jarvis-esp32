@@ -70,11 +70,13 @@ without screenshots, through `wlrctl` (wlr-virtual-pointer, implemented by niri 
   modifier keeps the text unsent). Route: inline. Commit: 4e70df7
 - [x] T11 S5-S6 (L13) — follow-ups R1-001, R3-001, R3-002, R3-003. Route: gentle-ai-worker
   (branch `fix/pc-cursor-followups`). Commit: 140d9a3
-- [ ] T12 S7 — pick the window under the pointer before every click. Route: inline (branch
-  `fix/pc-cursor-hover-guard`).
+- [x] T12 S7 — pick the window under the pointer before every click. Route: inline (branch
+  `fix/pc-cursor-hover-guard`). Commits: 0dcd1eb, 77a070d
 - [ ] T3 S1-S7 — live check on the user's niri session once `wlrctl` is installed: move,
   click on an allowed window, click refused on a blocked window (terminal), scroll,
-  `jarvis-stop`. Route: inline with the user. Blocked: user runs `yay -S wlrctl` (sudo).
+  `jarvis-stop`. Route: inline with the user. `wlrctl` installed 2026-12-03; the helper half
+  passed on a nested niri (L16). Pending: reinstall `jarvis-input`, then the TUI prompt and
+  `jarvis-stop` on the real session.
 - [x] T4 — independent verify (item 2), RDD assess with escalate, PR, CI. Route: parent.
   Evidence: L7, L13, L14 (PRs #54 and #55 merged).
 
@@ -160,3 +162,8 @@ without screenshots, through `wlrctl` (wlr-virtual-pointer, implemented by niri 
   while giving the focus back still showed the prompt. Fixed inline with the missing tests (RED
   then GREEN; jarvis-input 310 OK, gentle-dot 125/125) and rechecked on the nested niri. Left as
   is: if every probe fails, a pick can stay open and swallow one click.
+- L18 (2026-12-22, evidence): RDD review of main..77a070d (risk, resilience, reliability) approved
+  and closed, lineage review-0bbf7c318993d233. Advisories: R3-002 (tests tied to the probe wait)
+  and the README claim fixed; R1-001/R3-001/R4-002 (a late niri could let one `forward` press
+  reach the app) accepted, niri gives no signal that a pick is ready; R4-001 (failed probes are
+  not logged) left open.

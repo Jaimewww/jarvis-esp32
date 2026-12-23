@@ -117,6 +117,10 @@ class Base(unittest.IsolatedAsyncioTestCase):
             "XDG_RUNTIME_DIR": str(self.runtime),
         })
         self.env.start()
+        # One probe per pick even on a slow runner, where the fake niri takes longer to answer.
+        probe_wait = mock.patch.object(server, "PICK_PROBE_WAIT_S", 0.3)
+        probe_wait.start()
+        self.addCleanup(probe_wait.stop)
         self.helper = server.Helper(self.runtime, confirm_timeout=self.confirm_timeout,
                                     idle_timeout=self.idle_timeout)
         await self.helper.start()
@@ -1636,7 +1640,7 @@ class PointerTest(Base):
     async def test_unanswered_pick_clicks_nothing(self) -> None:
         (self.fake / "pick_dead").write_text("1")
         self.windows(EDITOR)
-        with mock.patch.object(server, "PICK_TIMEOUT_S", 0.6):
+        with mock.patch.object(server, "PICK_TIMEOUT_S", 1.2):
             res = await self.agent({"op": "pointer", "action": "click"})
         self.assertFalse(res["ok"])
         self.assertIn("bajo el puntero", res["error"])
